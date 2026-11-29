@@ -20,6 +20,7 @@ import { Pull, PullBatch } from '../intent/pull.js'
 import { HiveReport } from '../report/hive-report.js'
 import { ServiceAccountKeys } from '../identity/service-account-keys.js'
 import { TunnelHello } from '../tunnel/tunnel.js'
+import { RegistryGrant, RegistryGrantRequest } from '../registry/registry-grant.js'
 import { DnsChallengeClear, DnsChallengeReady, DnsChallengeRequest } from '../dns/dns-challenge.js'
 import { FakeClock } from './fake-clock.js'
 
@@ -99,6 +100,7 @@ export class FakePlatform
     private readonly records = new Map<string, FakeAgentRecord>()
     private readonly queues = new Map<string, SignedEnvelope[]>()
     private readonly issuedIntents = new Map<string, SignedEnvelope>()
+    private readonly registryRevoked = new Set<string>()
     private readonly signer: EnvelopeSigner
     private readonly verifier: EnvelopeVerifier
     private sequence = 0
@@ -195,6 +197,8 @@ export class FakePlatform
             case MessageKind.DnsChallengeClear:
                 await this.Take(envelope, DnsChallengeClear)
                 return null
+            case MessageKind.RegistryGrantRequest:
+                return this.AnswerRegistryGrant(envelope)
             case MessageKind.ClusterCredentialHandover:
                 await this.TakeCredential(envelope)
                 return null
@@ -267,6 +271,23 @@ export class FakePlatform
         this.Enrol(new FakeAgentRecord(record.Participant, rotation.NewPublicKey, record.Tenant, record.Level, record.PublicKey))
         this.Received.push(verified)
         return this.signer.Sign(MessageKind.HiveKeyRotationAck, envelope.Issuer, HiveKeyRotationAck.Create(rotation.HiveId, rotation.NewPublicKey.KeyId))
+    }
+
+    /** Refuses `hiveId` any further registry grant (the operator's revoke): its requests are answered with nothing. */
+    public RevokeRegistry(hiveId: string): void
+    {
+        this.registryRevoked.add(hiveId)
+    }
+
+    private async AnswerRegistryGrant(envelope: SignedEnvelope): Promise<SignedEnvelope | null>
+    {
+        const verified = await this.verifier.Verify(envelope, MessageKind.RegistryGrantRequest, RegistryGrantRequest)
+        this.Received.push(verified)
+        if (this.registryRevoked.has(envelope.Issuer.Id))
+        {
+            return null
+        }
+        return this.signer.Sign(MessageKind.RegistryGrant, envelope.Issuer, RegistryGrant.Issue(envelope.Issuer.Id, this.Clock.Now()), RegistryGrant.LifetimeMs)
     }
 
     private async AnswerChallenge(envelope: SignedEnvelope): Promise<SignedEnvelope>

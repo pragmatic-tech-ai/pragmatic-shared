@@ -26,6 +26,9 @@ No dependencies beyond `node:crypto`.
 - **Tunnel control.** `TunnelHello` (signed, SNI names) and the unsigned `TunnelFrames` (ready, open-stream,
   stream-opened, close-stream). The data plane is the implementation's. `DnsChallengeRequest` / `DnsChallengeReady` /
   `DnsChallengeClear`: a hive has the platform publish and remove the ACME DNS-01 TXT for one of its own names.
+- **Image proxy grant.** `RegistryGrantRequest` / `RegistryGrant` (platform-signed, 24 h, names the hive) and
+  `RegistryGrantToken`: the grant envelope's compact base64url form (at most 1 KiB) that serves as an imagePullSecret
+  password, verified with the trust root's public key only.
 - **Transport.** `AgentExchangeLink` (the edge's `POST /agent/v2/exchange`, 1 MiB, 200 envelope / 204 / refusal
   `{ error, code }` with an `AgentExchangeRefusal` code) and `HttpAgentChannel` (the agent's `IAgentChannel` over
   `fetch`, 30-second deadline, `AgentChannelUnavailableError` with status and code). `AgentInternalLink`,

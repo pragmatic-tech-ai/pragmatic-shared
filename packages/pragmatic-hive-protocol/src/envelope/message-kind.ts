@@ -23,6 +23,8 @@ export enum MessageKind
     DnsChallengeRequest = 'hive.dns-challenge-request',
     DnsChallengeReady = 'platform.dns-challenge-ready',
     DnsChallengeClear = 'hive.dns-challenge-clear',
+    RegistryGrantRequest = 'hive.registry-grant-request',
+    RegistryGrant = 'platform.registry-grant',
 }
 
 /** How long a kind of message may be valid, and how much clock skew between the two parties is tolerated. */
@@ -35,6 +37,9 @@ export class FreshnessPolicy
     public static readonly Exchange = new FreshnessPolicy(5 * FreshnessPolicy.Minute, 2 * FreshnessPolicy.Minute, 2 * FreshnessPolicy.Minute)
     /** Standing orders (intents, placements): they may wait for an approval, so days; the issuer picks the expiry. */
     public static readonly Standing = new FreshnessPolicy(30 * FreshnessPolicy.Day, 7 * FreshnessPolicy.Day, 2 * FreshnessPolicy.Minute)
+
+    /** A pull grant for the image proxy: a day, so a hive that loses touch stops being served within a day. */
+    public static readonly Grant = new FreshnessPolicy(FreshnessPolicy.Day, FreshnessPolicy.Day, 2 * FreshnessPolicy.Minute)
 
     private constructor(public readonly MaxLifetimeMs: number, public readonly DefaultLifetimeMs: number, public readonly MaxSkewMs: number)
     {
@@ -82,6 +87,8 @@ export class MessageKinds
         [MessageKind.DnsChallengeRequest, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
         [MessageKind.DnsChallengeReady, new MessageKindRule(MessageKinds.Platform, MessageKinds.Hive, false, FreshnessPolicy.Exchange)],
         [MessageKind.DnsChallengeClear, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
+        [MessageKind.RegistryGrantRequest, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
+        [MessageKind.RegistryGrant, new MessageKindRule(MessageKinds.Platform, MessageKinds.Hive, false, FreshnessPolicy.Grant)],
     ])
 
     public static Rule(kind: MessageKind): MessageKindRule

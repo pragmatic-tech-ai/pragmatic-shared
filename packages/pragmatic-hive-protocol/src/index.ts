@@ -61,6 +61,10 @@ export type { TunnelFrame } from './tunnel/tunnel.js'
 
 export { DnsChallengeClear, DnsChallengeReady, DnsChallengeRequest } from './dns/dns-challenge.js'
 
+export { RegistryGrant, RegistryGrantRequest } from './registry/registry-grant.js'
+export type { RegistryGrantJson } from './registry/registry-grant.js'
+export { RegistryGrantToken } from './registry/registry-grant-token.js'
+
 export type { IAgentChannel } from './channel/agent-channel.js'
 export { AgentExchangeLink, AgentExchangeRefusal } from './channel/agent-exchange-link.js'
 export type { AgentExchangeRefusalJson } from './channel/agent-exchange-link.js'
