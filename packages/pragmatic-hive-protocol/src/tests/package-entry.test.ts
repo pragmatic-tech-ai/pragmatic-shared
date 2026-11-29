@@ -15,6 +15,7 @@ test('the package entry exports the codecs, keys, envelope, messages and verifie
         'AgentInternalLink', 'HiveEnrolmentCall', 'HiveEnrolmentRefusal', 'HiveEnrolmentStatus', 'HiveKeyRotation', 'HiveKeyRotationAck', 'IntentFailure',
         'EnvironmentPurpose', 'IntentInternalLink', 'IntentDecisionCall', 'IntentDecisionRefusal', 'KeptIntentView', 'KeptIntentListing', 'ConsoleIntentLink',
         'ConsoleIntentCall', 'ConsoleIntentOutcome', 'ConsoleIntentRefusal', 'ConsoleEnvironmentListing',
+        'DnsChallengeRequest', 'DnsChallengeReady', 'DnsChallengeClear',
     ])
     {
         assert.ok(name in entry, name)

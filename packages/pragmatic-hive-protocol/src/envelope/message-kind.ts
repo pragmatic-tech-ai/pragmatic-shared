@@ -20,6 +20,9 @@ export enum MessageKind
     ServiceAccountKeys = 'hive.service-account-keys',
     HiveKeyRotation = 'hive.key-rotation',
     HiveKeyRotationAck = 'platform.hive-key-rotation-ack',
+    DnsChallengeRequest = 'hive.dns-challenge-request',
+    DnsChallengeReady = 'platform.dns-challenge-ready',
+    DnsChallengeClear = 'hive.dns-challenge-clear',
 }
 
 /** How long a kind of message may be valid, and how much clock skew between the two parties is tolerated. */
@@ -76,6 +79,9 @@ export class MessageKinds
         [MessageKind.ServiceAccountKeys, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
         [MessageKind.HiveKeyRotation, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
         [MessageKind.HiveKeyRotationAck, new MessageKindRule(MessageKinds.Platform, MessageKinds.Hive, false, FreshnessPolicy.Exchange)],
+        [MessageKind.DnsChallengeRequest, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
+        [MessageKind.DnsChallengeReady, new MessageKindRule(MessageKinds.Platform, MessageKinds.Hive, false, FreshnessPolicy.Exchange)],
+        [MessageKind.DnsChallengeClear, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
     ])
 
     public static Rule(kind: MessageKind): MessageKindRule

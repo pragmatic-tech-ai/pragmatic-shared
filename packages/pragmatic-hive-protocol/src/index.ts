@@ -59,6 +59,8 @@ export type { ClusterCredentialHandoverJson, ClusterCredentialHandoverOptions, P
 export { CloseStream, OpenStream, StreamCloseReason, StreamOpened, TunnelFields, TunnelFrameKind, TunnelFrames, TunnelHello, TunnelNames, TunnelReady } from './tunnel/tunnel.js'
 export type { TunnelFrame } from './tunnel/tunnel.js'
 
+export { DnsChallengeClear, DnsChallengeReady, DnsChallengeRequest } from './dns/dns-challenge.js'
+
 export type { IAgentChannel } from './channel/agent-channel.js'
 export { AgentExchangeLink, AgentExchangeRefusal } from './channel/agent-exchange-link.js'
 export type { AgentExchangeRefusalJson } from './channel/agent-exchange-link.js'

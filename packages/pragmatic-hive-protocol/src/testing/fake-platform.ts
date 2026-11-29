@@ -20,6 +20,7 @@ import { Pull, PullBatch } from '../intent/pull.js'
 import { HiveReport } from '../report/hive-report.js'
 import { ServiceAccountKeys } from '../identity/service-account-keys.js'
 import { TunnelHello } from '../tunnel/tunnel.js'
+import { DnsChallengeClear, DnsChallengeReady, DnsChallengeRequest } from '../dns/dns-challenge.js'
 import { FakeClock } from './fake-clock.js'
 
 /** Why the fake platform turned an otherwise valid message away. */
@@ -189,6 +190,11 @@ export class FakePlatform
                 return null
             case MessageKind.HiveKeyRotation:
                 return this.RotateHiveKey(envelope)
+            case MessageKind.DnsChallengeRequest:
+                return this.AnswerChallenge(envelope)
+            case MessageKind.DnsChallengeClear:
+                await this.Take(envelope, DnsChallengeClear)
+                return null
             case MessageKind.ClusterCredentialHandover:
                 await this.TakeCredential(envelope)
                 return null
@@ -261,6 +267,13 @@ export class FakePlatform
         this.Enrol(new FakeAgentRecord(record.Participant, rotation.NewPublicKey, record.Tenant, record.Level, record.PublicKey))
         this.Received.push(verified)
         return this.signer.Sign(MessageKind.HiveKeyRotationAck, envelope.Issuer, HiveKeyRotationAck.Create(rotation.HiveId, rotation.NewPublicKey.KeyId))
+    }
+
+    private async AnswerChallenge(envelope: SignedEnvelope): Promise<SignedEnvelope>
+    {
+        const verified = await this.verifier.Verify(envelope, MessageKind.DnsChallengeRequest, DnsChallengeRequest)
+        this.Received.push(verified)
+        return this.signer.Sign(MessageKind.DnsChallengeReady, envelope.Issuer, DnsChallengeReady.Create(verified.Body.Name))
     }
 
     private async AcknowledgeAgain(envelope: SignedEnvelope, record: FakeAgentRecord): Promise<SignedEnvelope>

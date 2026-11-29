@@ -24,7 +24,8 @@ No dependencies beyond `node:crypto`.
   `PlacementRequest`, `PlacementResult` (credential reference only), `ClusterCredentialHandover` (the credential as
   a `SealedBlob` for the platform's sealing key).
 - **Tunnel control.** `TunnelHello` (signed, SNI names) and the unsigned `TunnelFrames` (ready, open-stream,
-  stream-opened, close-stream). The data plane is the implementation's.
+  stream-opened, close-stream). The data plane is the implementation's. `DnsChallengeRequest` / `DnsChallengeReady` /
+  `DnsChallengeClear`: a hive has the platform publish and remove the ACME DNS-01 TXT for one of its own names.
 - **Transport.** `AgentExchangeLink` (the edge's `POST /agent/v2/exchange`, 1 MiB, 200 envelope / 204 / refusal
   `{ error, code }` with an `AgentExchangeRefusal` code) and `HttpAgentChannel` (the agent's `IAgentChannel` over
   `fetch`, 30-second deadline, `AgentChannelUnavailableError` with status and code). `AgentInternalLink`,
