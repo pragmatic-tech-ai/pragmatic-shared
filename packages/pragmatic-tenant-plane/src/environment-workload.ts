@@ -48,6 +48,12 @@ export type EngineEnvironment = {
     IngressClass?: string
     /** The realm's secrets home the environments' servers read `secret:realm/...` from (2.5); undefined: none (file only). */
     RealmSecrets?: EnvironmentRealmSecrets
+    /**
+     * The host the release images are pulled from instead of `ghcr.io` (C3.5: the platform's image proxy,
+     * `registry.pragmatic-tech.ai`, for an enrolled hive); only the host moves, the repository and digest stay the release's.
+     * Undefined: the images as named.
+     */
+    ImageRegistry?: string
 }
 
 /** Narrows a WorkloadServerDatabase. */
@@ -241,10 +247,17 @@ export type EnvironmentWorkload = {
     appDeployment?: WorkloadAppDeployment
     /** The realm's secrets home the server reads through (the option's settings, a projected token or the custom mounts). */
     realmSecrets?: EnvironmentRealmSecrets
+    /** The Secret the pod lists as its image pull secret (optional: absent in the namespace is fine); set for a chart-installed engine's environments. */
+    imagePullSecretName?: string
 }
 
 export class EnvironmentWorkloadFactory
 {
+    /** The pull secret of the platform's image proxy the hive agent keeps in every environment namespace (C3.5). */
+    public static readonly PullSecretName = 'pragmatic-registry'
+    /** The registry the release images name. */
+    public static readonly ReleaseHost = 'ghcr.io'
+    private static readonly HostSeparator = '/'
     /** The env server image every environment runs, named like each container repository's dev build (`<app>:dev`). */
     public static readonly ServerImage = 'pragmatic-env-server:dev'
     /** The UI unpack image an app deployment's init container runs, named like the server image (a hive-local dev build). */
@@ -271,7 +284,7 @@ export class EnvironmentWorkloadFactory
             environmentName: record.name,
             environmentId: def.environmentId,
             hiveId: hive.id,
-            image: engine?.ServerImage ?? EnvironmentWorkloadFactory.ServerImage,
+            image: EnvironmentWorkloadFactory.ThroughProxy(engine?.ServerImage ?? EnvironmentWorkloadFactory.ServerImage, engine),
             serverPort: EnvironmentWorkloadFactory.ServerPort,
             env: { [EnvironmentWorkloadFactory.PortEnvKey]: String(EnvironmentWorkloadFactory.ServerPort) },
             secretRefs,
@@ -283,6 +296,10 @@ export class EnvironmentWorkloadFactory
         if (engine?.RealmSecrets !== undefined)
         {
             workload.realmSecrets = engine.RealmSecrets
+        }
+        if (engine !== undefined)
+        {
+            workload.imagePullSecretName = EnvironmentWorkloadFactory.PullSecretName
         }
         if (def.database)
         {
@@ -318,10 +335,18 @@ export class EnvironmentWorkloadFactory
                 manifestDigest: record.appDeployment.manifestDigest,
                 trustSecretName: EnvServerSeedSource.UiTrustSecretNameOf(record.name),
                 trustKeyRef: hive.trustRootRef ?? EnvironmentWorkloadFactory.NoTrustKeyRef,
-                unpackImage: engine?.UiUnpackImage ?? EnvironmentWorkloadFactory.UiUnpackImage,
+                unpackImage: EnvironmentWorkloadFactory.ThroughProxy(engine?.UiUnpackImage ?? EnvironmentWorkloadFactory.UiUnpackImage, engine),
             }
         }
         return workload
+    }
+
+    /** `image` read from the engine's image proxy when it names one: a `ghcr.io/...` reference moves host, anything else stays. */
+    private static ThroughProxy(image: string, engine: EngineEnvironment | undefined): string
+    {
+        const F = EnvironmentWorkloadFactory
+        const prefix = F.ReleaseHost + F.HostSeparator
+        return engine?.ImageRegistry !== undefined && image.startsWith(prefix) ? engine.ImageRegistry + F.HostSeparator + image.slice(prefix.length) : image
     }
 
     /**

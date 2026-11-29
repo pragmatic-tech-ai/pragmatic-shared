@@ -45,6 +45,51 @@ class EngineFixture
     }
 }
 
+describe('EngineEnvironment through the image proxy (C3.5)', () =>
+{
+    const Proxy = 'registry.pragmatic-tech.ai'
+
+    function Deployment(workload: EnvironmentWorkload): { spec: { template: { spec: { imagePullSecrets?: { name: string }[], containers: { image: string }[], initContainers: { name: string, image: string }[] } } } }
+    {
+        const items = JSON.parse(new K8sManifestBuilder().Render(workload)).items as Array<{ kind: string }>
+        return items.find(item => item.kind === 'Deployment') as never
+    }
+
+    it('new environments pull through the proxy', () =>
+    {
+        const engine: EngineEnvironment = { ...EngineFixture.Engine, ImageRegistry: Proxy }
+        const workload = EnvironmentWorkloadFactory.From(EngineFixture.Env(), EngineFixture.Hive(), undefined, undefined, engine)
+        assert.equal(workload.image, Proxy + '/pragmatic-tech-ai/pragmatic-env-server@sha256:' + 'a'.repeat(64), 'the digest is the release digest, only the host moves')
+        assert.equal(workload.appDeployment?.unpackImage, Proxy + '/pragmatic-tech-ai/pragmatic-ui-unpack@sha256:' + 'b'.repeat(64))
+        const pod = Deployment(workload).spec.template.spec
+        assert.deepEqual(pod.imagePullSecrets, [{ name: 'pragmatic-registry' }])
+        assert.equal(pod.containers[0]?.image, workload.image)
+        assert.equal(pod.initContainers.find(container => container.image === workload.appDeployment?.unpackImage)?.image, workload.appDeployment?.unpackImage)
+    })
+
+    it('without a proxy the engine environment keeps its release images and still lists the optional pull secret', () =>
+    {
+        const workload = EnvironmentWorkloadFactory.From(EngineFixture.Env(), EngineFixture.Hive(), undefined, undefined, EngineFixture.Engine)
+        assert.equal(workload.image, EngineFixture.Engine.ServerImage)
+        assert.deepEqual(Deployment(workload).spec.template.spec.imagePullSecrets, [{ name: 'pragmatic-registry' }])
+    })
+
+    it('the push path (no engine) lists no pull secret and rewrites nothing', () =>
+    {
+        const workload = EnvironmentWorkloadFactory.From(EngineFixture.Env(), EngineFixture.Hive())
+        assert.equal(workload.imagePullSecretName, undefined)
+        assert.equal(Deployment(workload).spec.template.spec.imagePullSecrets, undefined)
+    })
+
+    it('only ghcr.io images move; an image of another registry and a dev tag are left as they are', () =>
+    {
+        const engine: EngineEnvironment = { ServerImage: 'registry.example/mirror/pragmatic-env-server@sha256:' + 'a'.repeat(64), UiUnpackImage: 'pragmatic-ui-unpack:dev', ImageRegistry: Proxy }
+        const workload = EnvironmentWorkloadFactory.From(EngineFixture.Env(), EngineFixture.Hive(), undefined, undefined, engine)
+        assert.equal(workload.image, engine.ServerImage)
+        assert.equal(workload.appDeployment?.unpackImage, 'pragmatic-ui-unpack:dev')
+    })
+})
+
 /** Records the provisioner calls; optionally fails the first Ensure (Postgres restarted mid-provisioning). */
 class RecordingProvisioner implements IEnvironmentDatabaseProvisioner
 {

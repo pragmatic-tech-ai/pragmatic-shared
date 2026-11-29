@@ -2118,6 +2118,7 @@ export class K8sManifestBuilder
                     [K8sManifestBuilder.MetadataKey]: { [K8sManifestBuilder.LabelsKey]: this.Selector(name) },
                     [K8sManifestBuilder.SpecKey]: {
                         ...(workload.realmSecrets === undefined ? {} : { [K8sManifestBuilder.ServiceAccountNameKey]: EnvironmentRealmSecrets.ServiceAccountName }),
+                        ...(workload.imagePullSecretName === undefined ? {} : { [K8sManifestBuilder.ImagePullSecretsKey]: [{ [K8sManifestBuilder.NameKey]: workload.imagePullSecretName }] }),
                         [K8sManifestBuilder.SecurityContextKey]: { [K8sManifestBuilder.FsGroupKey]: K8sManifestBuilder.ServerUid },
                         // The env server's longest configurable drain is declared from the same constant (ComponentTermination).
                         [K8sManifestBuilder.TerminationGracePeriodKey]: ComponentTermination.GracePeriodSeconds,
