@@ -85,7 +85,7 @@ export class InClusterHiveOrchestrator implements IHiveOrchestrator
         {
             const image = this.registry.ImageRef(base)
             await this.setup.verifier.Verify(image, this.trustRootRef)
-            return image
+            return EnvironmentWorkloadFactory.ThroughProxy(image, w.imageRegistry)
         })
         const items = InClusterHiveOrchestrator.ItemsOf(this.manifests.Render(rendered))
         const namespaceItem = items.find(i => InClusterHiveOrchestrator.IsNamespace(i) && i.metadata.name === ns)

@@ -249,6 +249,11 @@ export type EnvironmentWorkload = {
     realmSecrets?: EnvironmentRealmSecrets
     /** The Secret the pod lists as its image pull secret (optional: absent in the namespace is fine); set for a chart-installed engine's environments. */
     imagePullSecretName?: string
+    /**
+     * The image proxy host the env images are rewritten to AFTER the platform-pinned reference is verified
+     * (EnvironmentWorkloadFactory.ThroughProxy, called by the orchestrators); undefined: the images stay as pinned.
+     */
+    imageRegistry?: string
 }
 
 export class EnvironmentWorkloadFactory
@@ -284,7 +289,7 @@ export class EnvironmentWorkloadFactory
             environmentName: record.name,
             environmentId: def.environmentId,
             hiveId: hive.id,
-            image: EnvironmentWorkloadFactory.ThroughProxy(engine?.ServerImage ?? EnvironmentWorkloadFactory.ServerImage, engine),
+            image: engine?.ServerImage ?? EnvironmentWorkloadFactory.ServerImage,
             serverPort: EnvironmentWorkloadFactory.ServerPort,
             env: { [EnvironmentWorkloadFactory.PortEnvKey]: String(EnvironmentWorkloadFactory.ServerPort) },
             secretRefs,
@@ -300,6 +305,7 @@ export class EnvironmentWorkloadFactory
         if (engine !== undefined)
         {
             workload.imagePullSecretName = EnvironmentWorkloadFactory.PullSecretName
+            workload.imageRegistry = engine.ImageRegistry
         }
         if (def.database)
         {
@@ -335,18 +341,18 @@ export class EnvironmentWorkloadFactory
                 manifestDigest: record.appDeployment.manifestDigest,
                 trustSecretName: EnvServerSeedSource.UiTrustSecretNameOf(record.name),
                 trustKeyRef: hive.trustRootRef ?? EnvironmentWorkloadFactory.NoTrustKeyRef,
-                unpackImage: EnvironmentWorkloadFactory.ThroughProxy(engine?.UiUnpackImage ?? EnvironmentWorkloadFactory.UiUnpackImage, engine),
+                unpackImage: engine?.UiUnpackImage ?? EnvironmentWorkloadFactory.UiUnpackImage,
             }
         }
         return workload
     }
 
-    /** `image` read from the engine's image proxy when it names one: a `ghcr.io/...` reference moves host, anything else stays. */
-    private static ThroughProxy(image: string, engine: EngineEnvironment | undefined): string
+    /** `image` read from the image proxy `registry` when given: a `ghcr.io/...` reference moves host, anything else stays. Applied after verification. */
+    public static ThroughProxy(image: string, registry: string | undefined): string
     {
         const F = EnvironmentWorkloadFactory
         const prefix = F.ReleaseHost + F.HostSeparator
-        return engine?.ImageRegistry !== undefined && image.startsWith(prefix) ? engine.ImageRegistry + F.HostSeparator + image.slice(prefix.length) : image
+        return registry !== undefined && image.startsWith(prefix) ? registry + F.HostSeparator + image.slice(prefix.length) : image
     }
 
     /**

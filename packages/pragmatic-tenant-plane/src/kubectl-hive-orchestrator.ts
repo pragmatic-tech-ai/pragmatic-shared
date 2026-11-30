@@ -50,7 +50,7 @@ export class KubectlHiveOrchestrator implements IHiveOrchestrator
     /** Refuses an existing environment namespace that is not labelled for the workload's hive (never adopts another hive's). */
     public async Apply(w: EnvironmentWorkload): Promise<void>
     {
-        const rendered = await EnvironmentWorkloadFactory.WithImages(w, image => this.VerifiedImage(image))
+        const rendered = await EnvironmentWorkloadFactory.WithImages(w, image => this.VerifiedImage(image, w.imageRegistry))
         const ns = K8sManifestBuilder.NamespaceOf(w.environmentName)
         const existing = await this.kubectl.Find(ns, KubectlHiveOrchestrator.NamespacePrefix + ns)
         EnvNamespaceGuard.AssertHiveOwns(existing === undefined ? undefined : JSON.parse(existing), ns, w.hiveId)
@@ -118,12 +118,12 @@ export class KubectlHiveOrchestrator implements IHiveOrchestrator
     {
     }
 
-    /** Rewrites to the effective registry and verifies the signature; a rejection propagates so the cluster is never touched. */
-    private async VerifiedImage(baseImage: string): Promise<string>
+    /** Rewrites to the effective registry, verifies the (pinned) ref, then reads it through the image proxy; a rejection propagates so the cluster is never touched. */
+    private async VerifiedImage(baseImage: string, imageRegistry?: string): Promise<string>
     {
         const img = this.registry.ImageRef(baseImage)
         await this.verifier.Verify(img, this.trustRootRef)
-        return img
+        return EnvironmentWorkloadFactory.ThroughProxy(img, imageRegistry)
     }
 
     /** IKubectl.RolloutStatus is deployment-only, so the StatefulSet is polled via Get until a replica is ready. */
