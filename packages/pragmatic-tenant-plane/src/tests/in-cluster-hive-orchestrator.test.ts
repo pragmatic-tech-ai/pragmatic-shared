@@ -130,6 +130,23 @@ test('Apply creates the namespace, then the console RoleBinding, then the rest',
     assert.ok(patches.some(p => p.endsWith('/deployments/pragmatic-env-a-server')))
 })
 
+test('a verifier pinned to the ghcr ref admits a proxied workload and the manifest runs the proxy ref', async () =>
+{
+    const Ghcr = 'ghcr.io/pragmatic-tech-ai/pragmatic-env-server@sha256:' + 'a'.repeat(64)
+    const Proxy = 'registry.pragmatic-tech.ai/pragmatic-tech-ai/pragmatic-env-server@sha256:' + 'a'.repeat(64)
+    const { t, o } = OrchestratorFixture.Make([Ghcr, OrchestratorFixture.DatabaseRef])
+    await o.Apply({ ...OrchestratorFixture.Workload(), image: Ghcr, imageRegistry: 'registry.pragmatic-tech.ai' })
+    const bodies = t.Calls.map(c => c.body ?? '')
+    assert.ok(bodies.some(b => b.includes(Proxy)), 'the rendered manifest pulls through the proxy')
+    assert.ok(!bodies.some(b => b.includes(Ghcr)), 'no ghcr ref is rendered')
+})
+
+test('a proxy host does not widen the allow-list: an unpinned ref is still refused', async () =>
+{
+    const { o } = OrchestratorFixture.Make([OrchestratorFixture.DatabaseRef])
+    await assert.rejects(o.Apply({ ...OrchestratorFixture.Workload(), image: 'ghcr.io/x/y@sha256:' + 'c'.repeat(64), imageRegistry: 'registry.pragmatic-tech.ai' }), ImageVerificationError)
+})
+
 test('the created namespace satisfies the console admission fence', async () =>
 {
     const { t, o } = OrchestratorFixture.Make()

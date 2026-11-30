@@ -120,6 +120,17 @@ class Fixture
 
 describe('KubectlHiveOrchestrator', () =>
 {
+    it('Apply verifies the pinned ref and renders the proxy ref', async () =>
+    {
+        const Ghcr = 'ghcr.io/pragmatic-tech-ai/pragmatic-env-server@sha256:' + 'a'.repeat(64)
+        const { k, v, o } = Fixture.Make()
+        await o.Apply({ ...Fixture.Workload(false), image: Ghcr, imageRegistry: 'registry.pragmatic-tech.ai' })
+        assert.ok(v.verified.some(([ref]) => ref === Ghcr), 'the pinned ghcr ref is what is verified')
+        assert.ok(!v.verified.some(([ref]) => ref.startsWith('registry.pragmatic-tech.ai')))
+        assert.ok(String(k.calls[1]?.[1]).includes('registry.pragmatic-tech.ai/pragmatic-tech-ai/pragmatic-env-server@sha256:'))
+        assert.ok(!String(k.calls[1]?.[1]).includes(Ghcr))
+    })
+
     it('Apply sends exactly the rendered manifest', async () =>
     {
         const { k, o } = Fixture.Make()
