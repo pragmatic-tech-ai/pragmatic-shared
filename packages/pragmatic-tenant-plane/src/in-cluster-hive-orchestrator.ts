@@ -33,6 +33,8 @@ type ManifestItem = { apiVersion: string; kind: string; metadata: { name: string
 
 type TlsSourceSecret = { type?: unknown; data?: Record<string, unknown> }
 
+type PullSourceSecret = { type?: unknown; data?: Record<string, unknown> }
+
 /**
  * Drives the console's own hive through the Kubernetes API from inside the console pod. Everything it writes is fenced to the
  * `pragmatic-env-*` namespaces of this hive (EnvNamespaceGuard client-side, TenantConsoleAdmission server-side). Apply creates
@@ -49,6 +51,8 @@ export class InClusterHiveOrchestrator implements IHiveOrchestrator
     private static readonly ClusterRoleKind = 'ClusterRole'
     private static readonly ServiceAccountKind = 'ServiceAccount'
     private static readonly NoNamespaceItem = 'The rendered environment manifest has no Namespace object for '
+    /** Must equal EnvironmentWorkloadFactory.PullSecretName: the imagePullSecret the proxied workload references. */
+    private static readonly PullSecretName = 'pragmatic-registry'
     private static readonly TlsCertKey = 'tls.crt'
     private static readonly TlsKeyKey = 'tls.key'
     private static readonly Forbidden = 403
@@ -96,6 +100,10 @@ export class InClusterHiveOrchestrator implements IHiveOrchestrator
         const rest = items.filter(i => i !== namespaceItem)
         await this.CreateNamespace(ns, namespaceItem)
         await this.CreateConsoleBinding(ns)
+        if (w.imageRegistry !== undefined)
+        {
+            await this.CopyPullSecret(ns)
+        }
         const tls = w.federation?.ingressTls
         if (tls !== undefined && IngressTlsPolicy.CopiesSecret(tls))
         {
@@ -205,6 +213,32 @@ export class InClusterHiveOrchestrator implements IHiveOrchestrator
             metadata: { name: IngressTlsPolicy.SecretNameFor(tls, ingressName), namespace: ns },
             type: IngressTlsPolicy.TlsSecretType,
             data: { [C.TlsCertKey]: cert, [C.TlsKeyKey]: key },
+        }
+        const manifest = JSON.stringify(copy)
+        await this.RetryingForbidden(() => this.kubectl.ApplyServerSide(manifest))
+    }
+
+    /**
+     * Seeds the proxy pull secret into a new env namespace before its workload starts, so the env-server pod (and its seed init
+     * container) can make its first pull through the image proxy. The hive agent's keeper only writes it once the console has
+     * reported the environment, which is after the apply's rollout wait. An absent source (hive not yet granted) is skipped: the
+     * keeper seeds it later. Copies type and data verbatim and never logs them. (The kubectl path of an attached cluster pulls
+     * the image itself and needs no copy.)
+     */
+    private async CopyPullSecret(ns: string): Promise<void>
+    {
+        const C = InClusterHiveOrchestrator
+        const found = await this.setup.client.Get(KubeResourceCatalog.PathOf(C.SecretType, K8sManifestBuilder.SystemNamespace, C.PullSecretName)) as PullSourceSecret | undefined
+        if (found?.data === undefined || typeof found.type !== 'string')
+        {
+            return
+        }
+        const copy = {
+            apiVersion: C.SecretType.apiVersion,
+            kind: C.SecretType.kind,
+            metadata: { name: C.PullSecretName, namespace: ns },
+            type: found.type,
+            data: found.data,
         }
         const manifest = JSON.stringify(copy)
         await this.RetryingForbidden(() => this.kubectl.ApplyServerSide(manifest))

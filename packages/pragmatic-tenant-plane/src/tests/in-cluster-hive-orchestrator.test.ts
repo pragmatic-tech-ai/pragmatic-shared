@@ -407,3 +407,66 @@ test('Apply fails plainly when the rendered manifest has no Namespace object', a
         e instanceof Error && e.message === 'The rendered environment manifest has no Namespace object for pragmatic-env-a')
     assert.deepEqual(t.Calls, [])
 })
+
+class PullSecretFixture
+{
+    public static readonly FromPath = '/api/v1/namespaces/pragmatic-system/secrets/pragmatic-registry'
+    public static readonly ToPath = '/api/v1/namespaces/pragmatic-env-a/secrets/pragmatic-registry'
+    public static readonly DockerType = 'kubernetes.io/dockerconfigjson'
+    public static readonly Data = { '.dockerconfigjson': 'eyJhdXRocyI6e319' }
+
+    public static Source(): KubeResponse
+    {
+        return OrchestratorFixture.Json(200, {
+            metadata: { name: 'pragmatic-registry', namespace: 'pragmatic-system', resourceVersion: '9' },
+            type: PullSecretFixture.DockerType,
+            data: PullSecretFixture.Data,
+        })
+    }
+
+    public static ProxiedWorkload(): EnvironmentWorkload
+    {
+        return { ...OrchestratorFixture.Workload(), imageRegistry: 'registry.pragmatic-tech.ai', imagePullSecretName: 'pragmatic-registry' }
+    }
+
+    public static Pinned(): string[]
+    {
+        return [OrchestratorFixture.Ref, OrchestratorFixture.DatabaseRef]
+    }
+}
+
+test('Apply copies the pragmatic-registry secret from pragmatic-system into the env namespace before the workload, when the env uses the proxy', async () =>
+{
+    const { t, o } = OrchestratorFixture.Make(PullSecretFixture.Pinned())
+    t.On(KubeMethod.Get, PullSecretFixture.FromPath, PullSecretFixture.Source())
+    await o.Apply(PullSecretFixture.ProxiedWorkload())
+    const copyIndex = t.Calls.findIndex(c => c.method === KubeMethod.Patch && c.path.split('?')[0] === PullSecretFixture.ToPath)
+    assert.ok(copyIndex > 1, 'copied after the namespace and console binding')
+    assert.deepEqual(OrchestratorFixture.Body(t.Calls[copyIndex]), {
+        apiVersion: 'v1',
+        kind: 'Secret',
+        metadata: { name: 'pragmatic-registry', namespace: OrchestratorFixture.Ns },
+        type: PullSecretFixture.DockerType,
+        data: PullSecretFixture.Data,
+    })
+    const workloadIndex = t.Calls.findIndex(c => c.method === KubeMethod.Patch && c.path.split('?')[0].endsWith('/deployments/pragmatic-env-a-server'))
+    assert.ok(workloadIndex > copyIndex, 'the secret lands before the workload is applied')
+})
+
+test('Apply tolerates an absent pragmatic-registry source (no throw) and still applies the workload', async () =>
+{
+    const { t, o } = OrchestratorFixture.Make(PullSecretFixture.Pinned())
+    t.On(KubeMethod.Get, PullSecretFixture.FromPath, { status: 404, body: '{}' })
+    await o.Apply(PullSecretFixture.ProxiedWorkload())
+    assert.ok(!t.Paths(KubeMethod.Patch).includes(PullSecretFixture.ToPath))
+    assert.ok(t.Paths(KubeMethod.Patch).some(p => p.endsWith('/deployments/pragmatic-env-a-server')))
+})
+
+test('Apply does not copy the pull secret when the env does not use the proxy (imageRegistry undefined)', async () =>
+{
+    const { t, o } = OrchestratorFixture.Make(PullSecretFixture.Pinned())
+    t.On(KubeMethod.Get, PullSecretFixture.FromPath, PullSecretFixture.Source())
+    await o.Apply(OrchestratorFixture.Workload())
+    assert.ok(!t.Paths(KubeMethod.Get).includes(PullSecretFixture.FromPath))
+    assert.ok(!t.Paths(KubeMethod.Patch).includes(PullSecretFixture.ToPath))
+})
