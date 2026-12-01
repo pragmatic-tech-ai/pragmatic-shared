@@ -30,6 +30,8 @@ export { ConsoleAddress, ConsoleAddressOption } from './hive/console-address.js'
 export type { ConsoleAddressJson } from './hive/console-address.js'
 export { HiveEnrolmentRequest, HiveEnrolmentResponse } from './hive/hive-enrolment.js'
 export type { HiveEnrolmentRequestJson, HiveEnrolmentRequestOptions, HiveEnrolmentResponseJson, HiveEnrolmentResponseOptions } from './hive/hive-enrolment.js'
+export { ConsoleAdvert, ConsoleAdvertAccepted, ConsoleDomainVerify, ConsoleDomainVerified, DomainVerificationAnswer, DomainVerificationState } from './hive/console-advert-message.js'
+export type { ConsoleAdvertAcceptedJson, ConsoleAdvertJson, ConsoleDomainVerifiedJson, ConsoleDomainVerifyJson, DomainVerificationAnswerJson } from './hive/console-advert-message.js'
 
 export {
     ComponentAtVersion, ConfigurationReference, CreateEnvironment, DeleteEnvironment, EnvironmentPurpose, IntentActionFields, IntentActionKind, IntentActions,

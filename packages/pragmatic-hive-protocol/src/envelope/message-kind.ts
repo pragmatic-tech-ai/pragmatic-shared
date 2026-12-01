@@ -25,6 +25,10 @@ export enum MessageKind
     DnsChallengeClear = 'hive.dns-challenge-clear',
     RegistryGrantRequest = 'hive.registry-grant-request',
     RegistryGrant = 'platform.registry-grant',
+    ConsoleAdvert = 'hive.console-advert',
+    ConsoleAdvertAccepted = 'platform.console-advert-accepted',
+    ConsoleDomainVerify = 'hive.console-domain-verify',
+    ConsoleDomainVerified = 'platform.console-domain-verified',
 }
 
 /** How long a kind of message may be valid, and how much clock skew between the two parties is tolerated. */
@@ -89,6 +93,10 @@ export class MessageKinds
         [MessageKind.DnsChallengeClear, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
         [MessageKind.RegistryGrantRequest, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
         [MessageKind.RegistryGrant, new MessageKindRule(MessageKinds.Platform, MessageKinds.Hive, false, FreshnessPolicy.Grant)],
+        [MessageKind.ConsoleAdvert, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
+        [MessageKind.ConsoleAdvertAccepted, new MessageKindRule(MessageKinds.Platform, MessageKinds.Hive, false, FreshnessPolicy.Exchange)],
+        [MessageKind.ConsoleDomainVerify, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
+        [MessageKind.ConsoleDomainVerified, new MessageKindRule(MessageKinds.Platform, MessageKinds.Hive, false, FreshnessPolicy.Exchange)],
     ])
 
     public static Rule(kind: MessageKind): MessageKindRule
