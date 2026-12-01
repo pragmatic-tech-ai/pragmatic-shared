@@ -65,8 +65,9 @@ export class ConsoleAdvertUnavailableError extends Error
 }
 
 /**
- * The control plane refused the advert: HTTP 401 (hive token deregistered) or 409 (console not enabled for the hive). Still a
- * ConsoleAdvertUnavailableError with the same message, so the send-failed log line is unchanged.
+ * The control plane refused the advert: HTTP 401 (hive token deregistered), 409 (console not enabled for the hive) or 410 (the
+ * hive's customer left; its record is gone). Still a ConsoleAdvertUnavailableError with the same message, so the send-failed log
+ * line is unchanged.
  */
 export class ConsoleAdvertRefusedError extends ConsoleAdvertUnavailableError
 {
@@ -172,8 +173,8 @@ export class HttpConsoleAdvertTransport implements IConsoleAdvertTransport, ICon
     private static readonly JsonType = 'application/json'
     private static readonly MethodPost = 'POST'
     private static readonly UnreachableMessage = 'The platform agent channel is unreachable'
-    /** The answers that mean the platform no longer takes this console: 401 (hive token deregistered) and 409 (console not enabled for the hive). */
-    private static readonly RefusedStatuses: ReadonlySet<number> = new Set([401, 409])
+    /** The answers that mean the platform no longer takes this console: 401 (hive token deregistered), 409 (console not enabled for the hive) and 410 (the hive's customer left; its record is gone). */
+    private static readonly RefusedStatuses: ReadonlySet<number> = new Set([401, 409, 410])
 
     public constructor(
         private readonly baseUrl: string,

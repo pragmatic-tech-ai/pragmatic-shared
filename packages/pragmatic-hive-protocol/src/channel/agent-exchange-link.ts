@@ -22,6 +22,12 @@ export enum AgentExchangeRefusal
     KeyRegistered = 'key-registered',
     /** The hive's customer left it: its record is gone. */
     HiveGone = 'hive-gone',
+    /** The hive does not run an in-hive console (its record carries no console setting). */
+    ConsoleDisabled = 'console-disabled',
+    /** A domain-verify names a domain the tenant's console has not advertised (it is not claimed). */
+    DomainNotClaimed = 'domain-not-claimed',
+    /** Too many domain-verify attempts for the tenant; the caller retries later. */
+    Throttled = 'throttled',
     /** The platform could not take the message now (its store, the admin console behind the edge). */
     Unavailable = 'unavailable',
 }
@@ -59,6 +65,9 @@ export class AgentExchangeLink
         [AgentExchangeRefusal.Mismatch, 403],
         [AgentExchangeRefusal.KeyRegistered, 409],
         [AgentExchangeRefusal.HiveGone, 410],
+        [AgentExchangeRefusal.ConsoleDisabled, 409],
+        [AgentExchangeRefusal.DomainNotClaimed, 409],
+        [AgentExchangeRefusal.Throttled, 429],
         [AgentExchangeRefusal.Unavailable, 503],
     ])
 

@@ -49,6 +49,7 @@ class Names
     public static readonly KeyBytes = 32
     public static readonly Conflict = 409
     public static readonly Unauthorized = 401
+    public static readonly Gone = 410
     public static readonly BadRequest = 400
     public static readonly ServerError = 500
     public static readonly Ok = 200
@@ -938,12 +939,12 @@ describe('HttpConsoleAdvertTransport', () =>
         })
     })
 
-    it('401 and 409 are refusals; 400 and 500 are not', async () =>
+    it('401, 409 and 410 are refusals; 400 and 500 are not', async () =>
     {
         let status: number = Names.Ok
         const url = await listen(() => ({ status, body: Names.ConflictBody }))
         const transport = new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId)
-        for (const refused of [Names.Unauthorized, Names.Conflict])
+        for (const refused of [Names.Unauthorized, Names.Conflict, Names.Gone])
         {
             status = refused
             await assert.rejects(() => transport.Send(body), (err: unknown) =>
