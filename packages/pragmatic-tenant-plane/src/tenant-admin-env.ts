@@ -25,6 +25,8 @@ export class TenantAdminEnv
     public static readonly RolloutUrl = 'PRAGMATIC_TENANT_ADMIN_ROLLOUT_URL'
     /** Per-hive bearer for the agent channel (delivered by Secret reference; never logged). */
     public static readonly RolloutToken = 'PRAGMATIC_TENANT_ADMIN_ROLLOUT_TOKEN'
+    /** Path of a file holding the agent-audience bearer (a projected service-account token that rotates); read afresh on every send, and preferred over RolloutToken when both are set. */
+    public static readonly RolloutTokenFile = 'PRAGMATIC_TENANT_ADMIN_ROLLOUT_TOKEN_FILE'
     /** The hive the rollout client is bound to. */
     public static readonly RolloutHiveId = 'PRAGMATIC_TENANT_ADMIN_ROLLOUT_HIVE_ID'
     /** Browser-facing IdP origin (issuer); its presence selects the injected, connection-only IdP service. */

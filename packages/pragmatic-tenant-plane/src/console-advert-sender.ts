@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { Disposable, Signal, type IDisposable } from '@pragmatic-tech-ai/todl-runtime'
 import { ConsoleFingerprint, type ConsoleAdvertAnswer, type ConsoleAdvertBody } from './console-advert-contract.js'
 import { ConsoleEmailDomainStore, type IConsoleDomainVerifyChannel } from './console-email-domain-store.js'
@@ -93,6 +94,40 @@ export class WallClockDeadline implements IRequestDeadline
     }
 }
 
+/** Where the agent bearer comes from; read once per request, so a rotated token is picked up without a restart. */
+export interface IBearerSource
+{
+    Read(): string
+}
+
+/** A fixed bearer (the Local / push path, where the token is delivered once). */
+export class StaticBearer implements IBearerSource
+{
+    public constructor(private readonly token: string)
+    {
+    }
+
+    public Read(): string
+    {
+        return this.token
+    }
+}
+
+/** The bearer a file holds (a projected service-account token), read afresh on every call and trimmed, so rotation just works. */
+export class FileBearer implements IBearerSource
+{
+    private static readonly Utf8 = 'utf8'
+
+    public constructor(private readonly path: string)
+    {
+    }
+
+    public Read(): string
+    {
+        return readFileSync(this.path, FileBearer.Utf8).trim()
+    }
+}
+
 /**
  * POSTs the advert to `<baseUrl>/agent/hives/<hiveId>/console` with the hive's agent bearer (only in the Authorization header).
  * The answer's body is never read into an error or a log: a failed answer's body is drained, and of a 200 answer at most
@@ -142,7 +177,7 @@ export class HttpConsoleAdvertTransport implements IConsoleAdvertTransport, ICon
 
     public constructor(
         private readonly baseUrl: string,
-        private readonly bearerToken: string,
+        private readonly bearer: IBearerSource,
         private readonly hiveId: string,
         private readonly timeoutMs: number = HttpConsoleAdvertTransport.RequestTimeoutMs,
         private readonly deadline: IRequestDeadline = new WallClockDeadline())
@@ -213,7 +248,7 @@ export class HttpConsoleAdvertTransport implements IConsoleAdvertTransport, ICon
         {
             return await fetch(this.baseUrl + T.AgentPrefix + encodeURIComponent(this.hiveId) + segment, {
                 method: T.MethodPost,
-                headers: { [T.AuthorizationHeader]: T.BearerPrefix + this.bearerToken, [T.ContentTypeHeader]: T.JsonType },
+                headers: { [T.AuthorizationHeader]: T.BearerPrefix + this.bearer.Read(), [T.ContentTypeHeader]: T.JsonType },
                 body: JSON.stringify(body),
                 signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
             })

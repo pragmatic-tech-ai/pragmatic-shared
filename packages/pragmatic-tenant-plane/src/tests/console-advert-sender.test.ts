@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Disposable, Signal, type IDisposable } from '@pragmatic-tech-ai/todl-runtime'
 import {
-    ConsoleAdvertRefusedError, ConsoleAdvertSender, ConsoleAdvertUnavailableError, HttpConsoleAdvertTransport, SeededConsoleAccounts,
+    ConsoleAdvertRefusedError, ConsoleAdvertSender, ConsoleAdvertUnavailableError, FileBearer, HttpConsoleAdvertTransport, SeededConsoleAccounts, StaticBearer,
     type IAdvertTimer, type IConsoleAccountSource, type IConsoleAdvertTransport, type IOwnerResetFollower, type IRequestDeadline,
 } from '../console-advert-sender.js'
 import { ConsoleFingerprint, type ConsoleAdvertAnswer, type ConsoleAdvertBody } from '../console-advert-contract.js'
@@ -32,6 +32,10 @@ class Names
     public static readonly ThirdDomain = 'third.test'
     public static readonly Token = 'tok'
     public static readonly SecretToken = 'tok-123'
+    public static readonly RotatedToken = 'tok-rotated'
+    public static readonly TokenFileName = 'token'
+    public static readonly LineBreak = '\n'
+    public static readonly BearerPrefix = 'Bearer '
     public static readonly HiveId = 'acme-hive'
     public static readonly Path = '/agent/hives/acme-hive/console'
     public static readonly Post = 'POST'
@@ -734,7 +738,7 @@ describe('HttpConsoleAdvertTransport', () =>
             seen = { method: req.method, url: req.url, authorization: req.headers.authorization, contentType: req.headers['content-type'], body: JSON.parse(text) }
             return { status: Names.Ok, body: Names.OkBody }
         })
-        await new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId).Send(body)
+        await new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId).Send(body)
         assert.equal(seen.method, Names.Post)
         assert.equal(seen.url, Names.Path)
         assert.equal(seen.authorization, Names.Bearer)
@@ -742,10 +746,35 @@ describe('HttpConsoleAdvertTransport', () =>
         assert.deepEqual(seen.body, body)
     })
 
+    it('reads the bearer from a token file on every send, so a rotated token is presented', async () =>
+    {
+        const dir = mkdtempSync(join(tmpdir(), Names.TempPrefix))
+        try
+        {
+            const file = join(dir, Names.TokenFileName)
+            const seen: Array<string | undefined> = []
+            const url = await listen(req =>
+            {
+                seen.push(req.headers.authorization)
+                return { status: Names.Ok, body: Names.OkBody }
+            })
+            const transport = new HttpConsoleAdvertTransport(url, new FileBearer(file), Names.HiveId)
+            writeFileSync(file, Names.Token + Names.LineBreak)
+            await transport.Send(body)
+            writeFileSync(file, Names.RotatedToken)
+            await transport.Send(body)
+            assert.deepEqual(seen, [Names.BearerPrefix + Names.Token, Names.BearerPrefix + Names.RotatedToken])
+        }
+        finally
+        {
+            rmSync(dir, { recursive: true, force: true })
+        }
+    })
+
     it('a 200 answer yields its ownerResetAt', async () =>
     {
         const url = await listen(() => ({ status: Names.Ok, body: JSON.stringify({ refusedEmailDomains: [], ownerResetAt: Names.ResetAt }) }))
-        assert.deepEqual(await new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId).Send(body), { ownerResetAt: Names.ResetAt })
+        assert.deepEqual(await new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId).Send(body), { ownerResetAt: Names.ResetAt })
     })
 
     it('a maximal legitimate answer (20 refused 253-character domains) still yields its ownerResetAt', async () =>
@@ -754,7 +783,7 @@ describe('HttpConsoleAdvertTransport', () =>
         const answer = JSON.stringify({ refusedEmailDomains: refused, ownerResetAt: Names.ResetAt })
         assert.ok(answer.length > 5000, 'the answer is larger than the old 4096-byte cap')
         const url = await listen(() => ({ status: Names.Ok, body: answer }))
-        assert.deepEqual(await new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId).Send(body), { ownerResetAt: Names.ResetAt })
+        assert.deepEqual(await new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId).Send(body), { ownerResetAt: Names.ResetAt })
     })
 
     it('a 200 answer without a reset, or a malformed, non-time or oversized one, yields nothing', async () =>
@@ -772,7 +801,7 @@ describe('HttpConsoleAdvertTransport', () =>
         const url = await listen(() => ({ status: Names.Ok, body: answers[next++] }))
         for (const answer of answers)
         {
-            assert.deepEqual(await new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId).Send(body), {}, answer.slice(0, 40))
+            assert.deepEqual(await new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId).Send(body), {}, answer.slice(0, 40))
         }
     })
 
@@ -800,7 +829,7 @@ describe('HttpConsoleAdvertTransport', () =>
         ]
         let next = 0
         const url = await listen(() => ({ status: Names.Ok, body: answers[next++] }))
-        const transport = new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId)
+        const transport = new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId)
         assert.deepEqual(await transport.Send(body), { ownerResetAt: Names.ResetAt, domainVerifications: [good, unchecked] })
         assert.deepEqual(await transport.Send(body), { domainVerifications: many.slice(0, Names.MaxDomains) }, 'at most MaxDomains are kept')
         assert.deepEqual(await transport.Send(body), {}, 'a non-array is not taken')
@@ -813,7 +842,7 @@ describe('HttpConsoleAdvertTransport', () =>
         const answer = JSON.stringify({ refusedEmailDomains: [], ownerResetAt: Names.ResetAt, domainVerifications: maximal })
         assert.ok(Buffer.byteLength(answer) <= HttpConsoleAdvertTransport.MaxAnswerBytes, String(Buffer.byteLength(answer)))
         const url = await listen(() => ({ status: Names.Ok, body: answer }))
-        const taken = await new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId).Send(body)
+        const taken = await new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId).Send(body)
         assert.equal(taken.domainVerifications?.length, Names.MaxDomains)
         assert.deepEqual(taken, { ownerResetAt: Names.ResetAt, domainVerifications: maximal })
     })
@@ -828,7 +857,7 @@ describe('HttpConsoleAdvertTransport', () =>
             return { status: Names.Ok, body: JSON.stringify({ verification: { ...verification, extra: Names.UnknownField } }) }
         })
         const deadline = new FakeDeadline()
-        const answer = await new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId, HttpConsoleAdvertTransport.RequestTimeoutMs, deadline).VerifyDomain(Names.Domain)
+        const answer = await new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId, HttpConsoleAdvertTransport.RequestTimeoutMs, deadline).VerifyDomain(Names.Domain)
         assert.deepEqual(answer, verification)
         assert.equal(seen.method, Names.Post)
         assert.equal(seen.url, Names.VerifyPath)
@@ -842,7 +871,7 @@ describe('HttpConsoleAdvertTransport', () =>
     {
         let answer: { status: number; body: string } | undefined
         const url = await listen(() => answer)
-        const transport = new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId)
+        const transport = new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId)
         const expect = async (kind: new (message: string) => Error, message: string, label: string): Promise<void> =>
         {
             await assert.rejects(() => transport.VerifyDomain(Names.Domain), (err: unknown) =>
@@ -891,7 +920,7 @@ describe('HttpConsoleAdvertTransport', () =>
             return undefined
         })
         const deadline = new FakeDeadline()
-        const verifying = new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId, HttpConsoleAdvertTransport.RequestTimeoutMs, deadline).VerifyDomain(Names.Domain)
+        const verifying = new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId, HttpConsoleAdvertTransport.RequestTimeoutMs, deadline).VerifyDomain(Names.Domain)
         await arrival.Reached
         deadline.Expire()
         await assert.rejects(() => verifying, (err: unknown) => err instanceof DomainVerificationUnavailableError && err.message === Names.PlatformUnavailableMessage)
@@ -900,7 +929,7 @@ describe('HttpConsoleAdvertTransport', () =>
     it('a 409 is ConsoleAdvertUnavailableError without the token', async () =>
     {
         const url = await listen(() => ({ status: Names.Conflict, body: Names.ConflictBody }))
-        await assert.rejects(() => new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId).Send(body), (err: unknown) =>
+        await assert.rejects(() => new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId).Send(body), (err: unknown) =>
         {
             assert.ok(err instanceof ConsoleAdvertUnavailableError)
             assert.equal(err.message, Names.ConflictMessage)
@@ -913,7 +942,7 @@ describe('HttpConsoleAdvertTransport', () =>
     {
         let status: number = Names.Ok
         const url = await listen(() => ({ status, body: Names.ConflictBody }))
-        const transport = new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId)
+        const transport = new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId)
         for (const refused of [Names.Unauthorized, Names.Conflict])
         {
             status = refused
@@ -946,7 +975,7 @@ describe('HttpConsoleAdvertTransport', () =>
         const s = server!
         server = undefined
         await new Promise<void>(res => s.close(() => res()))
-        await assert.rejects(() => new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId).Send(body), (err: unknown) =>
+        await assert.rejects(() => new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId).Send(body), (err: unknown) =>
         {
             assert.ok(err instanceof ConsoleAdvertUnavailableError)
             assert.equal(err.message, Names.UnreachableMessage)
@@ -963,7 +992,7 @@ describe('HttpConsoleAdvertTransport', () =>
             return undefined
         })
         const deadline = new FakeDeadline()
-        const sending = new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId, HttpConsoleAdvertTransport.RequestTimeoutMs, deadline).Send(body)
+        const sending = new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId, HttpConsoleAdvertTransport.RequestTimeoutMs, deadline).Send(body)
         await arrival.Reached
         deadline.Expire()
         await assert.rejects(() => sending, (err: unknown) =>
@@ -979,7 +1008,7 @@ describe('HttpConsoleAdvertTransport', () =>
     {
         const url = await listen(() => undefined)
         const abort = new AbortController()
-        const sending = new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId).Send(body, abort.signal)
+        const sending = new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId).Send(body, abort.signal)
         abort.abort()
         await assert.rejects(() => sending, ConsoleAdvertUnavailableError)
     })
@@ -996,7 +1025,7 @@ describe('HttpConsoleAdvertTransport', () =>
             {
                 rmSync(join(root, ConsoleRegistration.FileName), { force: true })
                 const registration = await ConsoleRegistration.Open(join(root, ConsoleRegistration.FileName))
-                const s = new ConsoleAdvertSender(new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId), new FakeAccounts([Names.OwnerEmail]),
+                const s = new ConsoleAdvertSender(new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId), new FakeAccounts([Names.OwnerEmail]),
                     store, randomBytes(Names.KeyBytes), Names.ConsoleUrl, new FakeTimer(), () => undefined, undefined, registration)
                 statuses = [...answers]
                 for (let i = 0; i < answers.length; i++)
@@ -1038,7 +1067,7 @@ describe('HttpConsoleAdvertTransport', () =>
             const lines: string[] = []
             const timer = new FakeTimer()
             const deadline = new FakeDeadline()
-            const s = new ConsoleAdvertSender(new HttpConsoleAdvertTransport(url, Names.Token, Names.HiveId, HttpConsoleAdvertTransport.RequestTimeoutMs, deadline),
+            const s = new ConsoleAdvertSender(new HttpConsoleAdvertTransport(url, new StaticBearer(Names.Token), Names.HiveId, HttpConsoleAdvertTransport.RequestTimeoutMs, deadline),
                 new FakeAccounts([Names.OwnerEmail]), store, randomBytes(Names.KeyBytes), Names.ConsoleUrl, timer, line => lines.push(line))
             const starting = s.Start()
             await firstArrived.Reached
