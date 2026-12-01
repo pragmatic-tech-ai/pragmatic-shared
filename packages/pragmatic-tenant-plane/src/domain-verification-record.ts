@@ -1,7 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { EmailDomainPolicy, InvalidEmailDomainError } from './email-domain-policy.js'
 
-/** Where a claimed email domain stands with the platform; the string values travel on the wire and are mirrored by both portals. */
+/**
+ * Where a claimed email domain stands with the platform; the string values travel on the wire and are mirrored by both portals.
+ * Mirror of DomainVerificationState in pragmatic-hive-protocol (console-advert-message.ts); keep the string values in sync -
+ * a drift silently breaks the signed console-advert round-trip.
+ */
 export enum DomainApprovalState
 {
     Approved = 'approved',

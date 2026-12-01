@@ -1,7 +1,10 @@
 import { ProtocolNames } from '../wire/protocol-names.js'
 import { StrictFields } from '../wire/strict-fields.js'
 
-/** Where a claimed email domain stands with the platform; the values mirror the tenant plane's approval states. */
+/**
+ * Where a claimed email domain stands with the platform. Mirror of DomainApprovalState in pragmatic-tenant-plane (domain-verification-record.ts);
+ * keep the string values in sync - a drift silently breaks the signed console-advert round-trip.
+ */
 export enum DomainVerificationState
 {
     Approved = 'approved',
