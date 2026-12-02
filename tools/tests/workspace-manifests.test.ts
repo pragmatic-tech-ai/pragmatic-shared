@@ -60,7 +60,7 @@ class Workspace
     public static readonly Scope = '@pragmatic-tech-ai/';
     public static readonly License = 'Apache-2.0';
     /** The packages the container split lifted out of pragmatic-server (dev-kit A3 plan, Tasks 3 and 4). */
-    public static readonly LiftedPackages: readonly string[] = ['pragmatic-release-toolkit', 'pragmatic-kube', 'pragmatic-platform-link', 'pragmatic-observability', 'pragmatic-tenant-plane', 'pragmatic-env-cluster'];
+    public static readonly LiftedPackages: readonly string[] = ['pragmatic-release-toolkit', 'pragmatic-kube', 'pragmatic-platform-link', 'pragmatic-observability', 'pragmatic-env-cluster'];
     /** Packages a consumer must hold exactly one copy of: an object from one copy fails `instanceof` against the other. */
     public static readonly Singletons: Record<string, string> = {
         '@pragmatic-tech-ai/todl': '../../../TODL',
@@ -162,7 +162,6 @@ describe('workspace manifests', () =>
             'pragmatic-kube': [],
             'pragmatic-release-toolkit': [],
             'pragmatic-platform-link': [],
-            'pragmatic-tenant-plane': ['@pragmatic-tech-ai/todl', '@pragmatic-tech-ai/todl-runtime'],
             'pragmatic-env-cluster': ['@opentelemetry/api'],
         };
         for (const [name, singletons] of Object.entries(expected))
