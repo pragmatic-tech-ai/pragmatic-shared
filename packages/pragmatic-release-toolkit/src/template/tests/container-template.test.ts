@@ -321,17 +321,17 @@ describe('ContainerTemplate', () =>
         assert.equal(ContainerTemplate.ClosureCheckOptions(options(ReleaseApp.Postgres)), undefined)
     })
 
-    it('the platform admin image keeps its pinned provisioning tools and its role', () =>
+    it('the platform admin image carries no provisioning tools or openssl (C5.3 retired) and keeps its role', () =>
     {
         const dockerfile = TemplateFixture.Dockerfile(ReleaseApp.PlatformAdmin)
-        assert.ok(dockerfile.Stage('provisioning-tools').some(line => line.includes('sha256sum -c -')))
-        assert.ok(!dockerfile.Stage('provisioning-tools').some(line => line.includes('HELM')), 'the admin carries no helm')
+        assert.ok(!dockerfile.Names().includes('provisioning-tools'), 'the slim admin has no provisioning-tools stage')
+        assert.ok(!dockerfile.Stage('runtime').some(line => line.includes('openssl')), 'the slim admin installs no openssl')
         const image = dockerfile.Stage('pragmatic-platform-admin')
-        for (const tool of ['kubectl', 'kind', 'docker'])
+        assert.ok(!image.some(line => line.startsWith('COPY --from=provisioning-tools ')), 'the admin copies no provisioning tools')
+        for (const tool of ['kubectl', 'kind', 'docker', 'helm'])
         {
-            assert.ok(image.some(line => line.startsWith('COPY --from=provisioning-tools ') && line.endsWith('/usr/local/bin/' + tool)))
+            assert.ok(!image.some(line => line.endsWith('/usr/local/bin/' + tool)), tool)
         }
-        assert.ok(!image.some(line => line.endsWith('/usr/local/bin/helm')))
         assert.ok(image.includes('ENV PRAGMATIC_CONTROL_PLANE_ROLE=admin'))
         assert.ok(image.includes('EXPOSE 7000 7001'))
         assert.equal(image[image.length - 1], 'ENTRYPOINT ["node", "dist/server.js"]')

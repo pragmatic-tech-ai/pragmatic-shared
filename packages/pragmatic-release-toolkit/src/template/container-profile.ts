@@ -139,7 +139,7 @@ export class ContainerProfiles
 
     private static readonly Profiles: ReadonlyMap<ReleaseApp, IContainerProfile> = new Map<ReleaseApp, IContainerProfile>([
         [ReleaseApp.PlatformAdmin, {
-            Kind: ContainerKind.Node, MultiArch: true, AptPackages: ContainerProfiles.OpenSsl, ProvisioningTools: true,
+            Kind: ContainerKind.Node, MultiArch: true, AptPackages: ContainerProfiles.None, ProvisioningTools: false,
             Env: [[ContainerProfiles.RoleVariable, ContainerProfiles.AdminRole]],
             Ports: [ContainerProfiles.AdminPort, ContainerProfiles.AdminInternalPort],
             Healthcheck: { Scheme: HealthScheme.Http, PortVariable: ContainerProfiles.AdminPortVariable, DefaultPort: ContainerProfiles.AdminPort },
