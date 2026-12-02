@@ -91,9 +91,9 @@ describe('workspace manifests', () =>
 {
     const packages = Workspace.Packages();
 
-    it('lists the twenty-nine packages', () =>
+    it('lists the twenty-eight packages', () =>
     {
-        assert.equal(packages.length, 29);
+        assert.equal(packages.length, 28);
     });
 
     it('lists the six packages lifted out of pragmatic-server with Apache-2.0 and the workspace version', () =>
