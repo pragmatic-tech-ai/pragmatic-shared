@@ -3,7 +3,7 @@
 # Trust: the reusable workflow is taken from pragmatic-shared at the tag of the toolkit version this repository's lock
 # installs ({{WorkflowRef}}; `v*` tags there are protected by a ruleset), so CI runs the checks of the toolkit it
 # builds with and a re-render after a toolkit bump moves it (the render-drift check holds it). A pull request from a
-# fork gets no PACKAGES_TOKEN: the run then says so and skips the build.
+# fork gets no CI_TOKEN: the run then says so and skips the build.
 name: ci
 on:
   push:
@@ -25,4 +25,4 @@ jobs:
       arm64: {{Arm64}}
       helm-chart: '{{HelmChart}}'
     secrets:
-      PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+      PACKAGES_TOKEN: ${{ secrets.CI_TOKEN }}

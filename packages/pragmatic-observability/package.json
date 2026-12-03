@@ -1,6 +1,6 @@
 {
   "name": "@pragmatic-tech-ai/pragmatic-observability",
-  "version": "0.30.1",
+  "version": "0.31.0",
   "license": "Apache-2.0",
   "description": "Structured logging for the Pragmatic containers: one JSON line per event, levels, a null logger.",
   "repository": {
