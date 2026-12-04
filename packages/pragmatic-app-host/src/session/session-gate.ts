@@ -4,6 +4,7 @@ import type { SessionCookie } from './session-cookie.js'
 import type { SessionRecord } from './session-record.js'
 import type { OidcTokenSet } from '@pragmatic-tech-ai/pragmatic-identity-source-oidc'
 import type { SessionTokenRetention } from '../oidc/tokens/session-token-retention.js'
+import type { IServiceTokenAuthenticator } from './service-token-authenticator.js'
 
 /**
  * The authentication step of the pipeline: the request's session, from its cookie. The token is never logged. An
@@ -14,7 +15,7 @@ export class SessionGate
 {
     private static readonly CookieHeader = 'cookie'
 
-    public constructor(public readonly Sessions: SessionStore, public readonly Cookie: SessionCookie, public readonly Tokens?: SessionTokenRetention)
+    public constructor(public readonly Sessions: SessionStore, public readonly Cookie: SessionCookie, public readonly Tokens?: SessionTokenRetention, public readonly Services?: IServiceTokenAuthenticator)
     {
     }
 
@@ -24,11 +25,24 @@ export class SessionGate
         return this.Cookie.Read(req.headers[SessionGate.CookieHeader])
     }
 
-    /** The request's live session, or null when there is no (well-formed) cookie or it names no live session. */
+    /** The request's live session: the service-token session when a service authenticator is wired and recognises the
+     *  request, otherwise the session the cookie names, or null when neither applies. */
     public async Current(req: IncomingMessage): Promise<SessionRecord | null>
     {
+        const service = await this.ServiceSession(req)
+        if (service !== null)
+        {
+            return service
+        }
         const token = this.Token(req)
         return token === null ? null : await this.Sessions.Validate(token)
+    }
+
+    /** The automation session a wired service authenticator makes of the request, or null (no authenticator, or it
+     *  does not recognise the request). A SessionGate subclass may call this at the top of its own Current override. */
+    protected async ServiceSession(req: IncomingMessage): Promise<SessionRecord | null>
+    {
+        return this.Services === undefined ? null : await this.Services.Authenticate(req)
     }
 
     /** The upstream tokens of the request's live session (refreshed when due); null when the application retains none,
