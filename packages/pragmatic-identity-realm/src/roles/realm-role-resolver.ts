@@ -44,9 +44,9 @@ export class SignInFacts
 export class RealmRoleResolver
 {
     /** The reserved source a service principal signs in through; it has no configured identity source. */
-    private static readonly ServiceSource = "service";
+    public static readonly ServiceSource = "service";
     /** A service principal's account id is `service:<clientId>`; a `ServiceAccount` mapping names the bare client id. */
-    private static readonly ServicePrincipalPrefix = "service:";
+    public static readonly ServicePrincipalPrefix = "service:";
 
     public constructor(
         private readonly tenantRoles: TenantRoleRegistry,
