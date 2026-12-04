@@ -88,3 +88,13 @@ test("role claims round-trip through the payload and the qualified form; malform
     assert.deepEqual(RealmRoleClaims.FromPayload({ groups: ["admin"] }, "groups").TenantRoles, ["admin"]);
     assert.deepEqual(RealmRoleClaims.FromQualified(["admin", "", "a:b:c", "ledger:sales"]).Qualified(), ["admin", "ledger:sales"]);
 });
+
+test("role members: a service account names its id without a source; From restores it", () =>
+{
+    const member = RoleMember.Service("acct-1");
+    assert.equal(member.Kind, RoleMemberKind.ServiceAccount);
+    assert.ok(member.IsWellFormed);
+    assert.ok(!RoleMember.Service("").IsWellFormed);
+    assert.ok(RoleMember.From(RoleMemberKind.ServiceAccount, "", "acct-1")?.Equals(RoleMember.Service("acct-1")));
+    assert.equal(RoleMember.From(RoleMemberKind.ServiceAccount, "google", "acct-1"), null);
+});

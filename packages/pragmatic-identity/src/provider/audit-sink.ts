@@ -5,6 +5,8 @@ export enum AuditEventKind
     AdminAction,
     ResolutionMerge,
     DirectorySync,
+    ServiceTokenIssued,
+    ServiceTokenRefused,
 }
 
 export class AuditEvent

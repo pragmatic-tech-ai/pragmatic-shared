@@ -35,12 +35,19 @@ export class SignInFacts
  * Computes the realm roles of a sign-in, issued as `RealmRoleClaims`. Deny by default: a role is held only when a
  * mapping names it for this sign-in, and only while the role still exists (a predefined tenant role; an application
  * role its known application still declares). A sign-in through a source the realm does not have gets no role at all,
- * not even from an account mapping. Matching is exact (no case folding): a group mapping matches a group claim value of
+ * not even from an account mapping. The one exception is a service principal, which signs in through the reserved
+ * `service` source (it has no configured identity source) and resolves only from `ServiceAccount` mappings naming its
+ * client id. Matching is exact (no case folding): a group mapping matches a group claim value of
  * the same source, a user mapping the same source and subject, an account mapping the realm account id. The result is
  * deterministic: sorted, unique, independent of mapping and group order.
  */
 export class RealmRoleResolver
 {
+    /** The reserved source a service principal signs in through; it has no configured identity source. */
+    public static readonly ServiceSource = "service";
+    /** A service principal's account id is `service:<clientId>`; a `ServiceAccount` mapping names the bare client id. */
+    public static readonly ServicePrincipalPrefix = "service:";
+
     public constructor(
         private readonly tenantRoles: TenantRoleRegistry,
         private readonly applications: IApplicationCatalogue,
@@ -51,7 +58,7 @@ export class RealmRoleResolver
 
     public async Resolve(scope: RealmRoleScope, signIn: SignInFacts): Promise<RealmRoleClaims>
     {
-        if (signIn.Source.length === 0 || !scope.Sources.has(signIn.Source))
+        if (signIn.Source.length === 0 || (signIn.Source !== RealmRoleResolver.ServiceSource && !scope.Sources.has(signIn.Source)))
         {
             return RealmRoleClaims.Empty;
         }
@@ -83,6 +90,9 @@ export class RealmRoleResolver
                 return member.Source === signIn.Source && signIn.Subject.length > 0 && member.Value === signIn.Subject;
             case RoleMemberKind.Account:
                 return signIn.AccountId.length > 0 && member.Value === signIn.AccountId;
+            case RoleMemberKind.ServiceAccount:
+                return signIn.Source === RealmRoleResolver.ServiceSource
+                    && signIn.AccountId === RealmRoleResolver.ServicePrincipalPrefix + member.Value;
             default:
                 return false;
         }
