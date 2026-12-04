@@ -1,6 +1,7 @@
 import type { WsTicketStore } from '../session/ws-ticket-store.js'
 import type { RouteTable } from '../routing/route-table.js'
 import { RouteAuth } from '../routing/route.js'
+import type { RouteCatalogueTag } from '../routing/route.js'
 import type { RequestContext } from '../routing/request-context.js'
 import { HttpMethod } from '../http/http-method.js'
 import { ClaimsAuthorizer } from '../authz/claims-authorizer.js'
@@ -18,9 +19,9 @@ export class WsTicketEndpoint
     {
     }
 
-    public Register(table: RouteTable, path: string = WsTicketEndpoint.DefaultPath): void
+    public Register(table: RouteTable, path: string = WsTicketEndpoint.DefaultPath, tag: RouteCatalogueTag = {}): void
     {
-        table.Add({ Method: HttpMethod.Post, Pattern: path, Auth: RouteAuth.Session, Role: ClaimsAuthorizer.AnySignedIn, Audited: false, Handler: ctx => this.Mint(ctx) })
+        table.Add({ Method: HttpMethod.Post, Pattern: path, Auth: RouteAuth.Session, Role: ClaimsAuthorizer.AnySignedIn, Audited: false, ...tag, Handler: ctx => this.Mint(ctx) })
     }
 
     private async Mint(ctx: RequestContext): Promise<void>

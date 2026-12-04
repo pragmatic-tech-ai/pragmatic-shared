@@ -55,6 +55,10 @@ export interface RouteDefinition
     Handler: (context: RequestContext) => Promise<void>
 }
 
+/** The catalogue metadata a self-registering endpoint (sign-in, ws-ticket) forwards onto the route it adds, so the
+ *  composing console can catalogue or exempt it without owning the definition. Metadata only — no pipeline behaviour. */
+export type RouteCatalogueTag = Pick<RouteDefinition, 'ActionId' | 'Ceiling' | 'Reads'>
+
 /** One declared WebSocket upgrade route. A Session socket authenticates with a single-use ticket in its subprotocol. */
 export interface SocketRouteDefinition
 {

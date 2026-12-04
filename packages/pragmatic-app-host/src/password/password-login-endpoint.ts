@@ -3,6 +3,7 @@ import type { SessionGate } from '../session/session-gate.js'
 import type { LoginThrottle } from '../limits/login-throttle.js'
 import type { RouteTable } from '../routing/route-table.js'
 import { RouteAuth } from '../routing/route.js'
+import type { RouteCatalogueTag } from '../routing/route.js'
 import type { RequestContext } from '../routing/request-context.js'
 import { HttpMethod } from '../http/http-method.js'
 import { CacheControl } from '../http/cache-control.js'
@@ -36,9 +37,9 @@ export class PasswordLoginEndpoint
     {
     }
 
-    public Register(table: RouteTable, path: string = PasswordLoginEndpoint.DefaultPath): void
+    public Register(table: RouteTable, path: string = PasswordLoginEndpoint.DefaultPath, tag: RouteCatalogueTag = {}): void
     {
-        table.Add({ Method: HttpMethod.Post, Pattern: path, Auth: RouteAuth.Public, Audited: false, BodyLimit: PasswordLoginEndpoint.MaxBodyBytes, Handler: ctx => this.Login(ctx) })
+        table.Add({ Method: HttpMethod.Post, Pattern: path, Auth: RouteAuth.Public, Audited: false, BodyLimit: PasswordLoginEndpoint.MaxBodyBytes, ...tag, Handler: ctx => this.Login(ctx) })
     }
 
     private async Login(ctx: RequestContext): Promise<void>
