@@ -18,6 +18,9 @@ import { HttpMethod, HttpMethods } from '../http/http-method.js'
 import { ProblemMapper } from '../http/problem-mapper.js'
 import { BodyTooLargeError } from '../http/body-too-large-error.js'
 import { AuthorizationOutcome, ClaimsAuthorizer } from '../authz/claims-authorizer.js'
+import { AutomationPrincipal } from '../automation/automation-principal.js'
+import { AutomationCeiling } from '../automation/automation-ceiling.js'
+import { RouteCatalogue } from '../automation/route-catalogue.js'
 import { AuditEntry } from '../audit/audit-entry.js'
 import type { AuditTrail } from '../audit/audit-trail.js'
 import type { SessionGate } from '../session/session-gate.js'
@@ -70,6 +73,9 @@ export class AppHost
     private static readonly NotFoundMessage = 'Not found'
     private static readonly BadRequestMessage = 'Bad request'
     private static readonly MethodNotAllowedMessage = 'Method not allowed'
+    private static readonly AutomationForbiddenError = 'automation_forbidden'
+    private static readonly AutomationActionField = 'action'
+    private static readonly AutomationCeilingField = 'ceiling'
     private static readonly TooManyRequestsMessage = 'Too many requests'
     private static readonly NotListeningMessage = 'AppHost is not listening'
     private static readonly TextPlainType = 'text/plain; charset=utf-8'
@@ -257,6 +263,19 @@ export class AppHost
                 }
                 return
             }
+            // The automation-ceiling wall: a service principal may run a catalogued mutation only when its ceiling is
+            // Autonomous. None, Supervised, and any un-ceilinged catalogued mutation refuse-and-point (fail-closed), so
+            // automation never reaches an ungoverned mutating route. The wall governs automation only; a human session
+            // is unaffected (IsService false), still authorized by roles exactly as above.
+            if (AutomationPrincipal.IsService(session) && RouteCatalogue.Governs(route) && route.Ceiling !== AutomationCeiling.Autonomous)
+            {
+                this.RefuseAutomation(req, res, route)
+                if (mutating)
+                {
+                    await this.Record(this.ActorOf(session), method, path, AppHost.StatusForbidden, undefined)
+                }
+                return
+            }
             const bodyLimit = route.Definition.BodyLimit ?? this.config.DefaultBodyLimit
             const declared = JsonApi.DeclaredLength(req)
             if (declared !== undefined && declared > bodyLimit)
@@ -342,6 +361,15 @@ export class AppHost
     {
         JsonApi.Drain(req)
         JsonApi.WriteJson(res, status, { [AppHost.ErrorField]: message })
+    }
+
+    /** The automation-ceiling refusal: 403 naming the refused action and its ceiling, so the caller can point the
+     *  owner to the console. The action/ceiling fields are the catalogue's own vocabulary; both may be undefined for a
+     *  fail-closed refusal of an un-ceilinged mutation, where they drop from the JSON. */
+    private RefuseAutomation(req: IncomingMessage, res: ServerResponse, route: Route): void
+    {
+        JsonApi.Drain(req)
+        JsonApi.WriteJson(res, AppHost.StatusForbidden, { [AppHost.ErrorField]: AppHost.AutomationForbiddenError, [AppHost.AutomationActionField]: route.ActionId, [AppHost.AutomationCeilingField]: route.Ceiling })
     }
 
     private WriteTooMany(req: IncomingMessage, res: ServerResponse, retryAfterSeconds: number): void

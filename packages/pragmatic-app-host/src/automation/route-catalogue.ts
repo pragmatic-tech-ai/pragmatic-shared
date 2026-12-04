@@ -31,7 +31,7 @@ export class RouteCatalogue
         const entries: CatalogueEntry[] = []
         for (const route of routes)
         {
-            if (RouteCatalogue.IsExempt(route))
+            if (!RouteCatalogue.Governs(route))
             {
                 continue
             }
@@ -51,7 +51,7 @@ export class RouteCatalogue
         const seen = new Set<string>()
         for (const route of routes)
         {
-            if (RouteCatalogue.IsExempt(route))
+            if (!RouteCatalogue.Governs(route))
             {
                 continue
             }
@@ -77,9 +77,10 @@ export class RouteCatalogue
         }
     }
 
-    /** A route escapes the catalogue when its method is safe (a read) or it is explicitly flagged `Reads`. */
-    private static IsExempt(route: Route): boolean
+    /** Whether the catalogue governs this route: a catalogued mutation — a mutating method that is not flagged `Reads`.
+     *  Read-method routes and `Reads` routes escape the catalogue (and the automation-ceiling wall that reads this). */
+    public static Governs(route: Route): boolean
     {
-        return route.Reads || !HttpMethods.IsMutating(route.Method)
+        return HttpMethods.IsMutating(route.Method) && !route.Reads
     }
 }
