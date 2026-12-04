@@ -175,3 +175,15 @@ test("resolution is deterministic: independent of mapping and group order", asyn
     assert.deepEqual(JSON.stringify(one.ToPayload()), JSON.stringify(two.ToPayload()));
     assert.deepEqual(one.ToPayload(), { roles: ["admin"], app_roles: { ledger: ["finance", "sales"] } });
 });
+
+test("resolution: a service account resolves from a mapping naming its id, admitted without a configured source", async () =>
+{
+    const { Service: service, Resolver: resolver } = await Fixture.Make();
+    await service.Add(Fixture.Realm, Fixture.Map("admin", RoleMember.Service("acct-1")));
+
+    const principal = new SignInFacts("service:acct-1", "service", "service:acct-1", []);
+    assert.deepEqual((await resolver.Resolve(Fixture.Scope(), principal)).ToPayload(), { roles: ["admin"], app_roles: {} });
+
+    const other = new SignInFacts("service:acct-2", "service", "service:acct-2", []);
+    assert.ok((await resolver.Resolve(Fixture.Scope(), other)).IsEmpty);
+});
