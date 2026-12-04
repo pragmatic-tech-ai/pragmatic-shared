@@ -69,13 +69,13 @@ class PublishedRelease
 
 describe('ReleaseComponentDescriptors: the descriptors a platform release carries', () =>
 {
-    it('a published release returns nine descriptors whose digests equal the signed ones', async () =>
+    it('a published release returns eight descriptors whose digests equal the signed ones', async () =>
     {
         const r = new PublishedRelease()
         const { descriptor } = await r.Publish()
         const set = await r.Reader().Descriptors(ReleaseWorld.ReleaseVersion)
-        assert.equal(set.All().length, 9)
-        assert.equal(ReleaseApps.All.length, 10)
+        assert.equal(set.All().length, 8)
+        assert.equal(ReleaseApps.All.length, 9)
         for (const [app, image] of ReleaseDescriptorCodec.ImagesOf(descriptor))
         {
             const carried = set.Get(app)

@@ -273,11 +273,11 @@ describe('ReleasePublisher', () =>
     it('refuses to publish when an image tag is missing and pushes nothing', async () =>
     {
         const f = new PublisherFixture()
-        f.SeedImages(ReleaseApp.UiUnpack)
+        f.SeedImages(ReleaseApp.TenantIdp)
         await assert.rejects(() => f.Publisher().Publish(f.Input()), (err: unknown) =>
         {
             assert.ok(err instanceof ReleaseImageMissingError)
-            assert.equal(err.App, ReleaseApp.UiUnpack)
+            assert.equal(err.App, ReleaseApp.TenantIdp)
             assert.equal(err.Version, PublisherFixture.Version)
             return true
         })

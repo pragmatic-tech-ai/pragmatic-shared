@@ -107,7 +107,7 @@ describe('release descriptor schema 3', () =>
 
 describe('release descriptor schema 4', () =>
 {
-    it('schema 4 round-trips with the chart and the ten images, the host agent included, all signed', () =>
+    it('schema 4 round-trips with the chart and the nine images, the host agent included, all signed', () =>
     {
         const keys = Schema3Fixture.Keys()
         const descriptor = Schema3Fixture.Descriptor(4, keys.Private)
@@ -115,7 +115,7 @@ describe('release descriptor schema 4', () =>
         const decoded = ReleaseDescriptorCodec.Decode(bytes)
         assert.deepEqual(decoded, descriptor)
         assert.deepEqual(ReleaseDescriptorCodec.ImagesOf(decoded).map(([app]) => app), ReleaseApps.All)
-        assert.equal(ReleaseDescriptorCodec.ImagesOf(decoded).length, 10)
+        assert.equal(ReleaseDescriptorCodec.ImagesOf(decoded).length, 9)
         assert.ok(decoded.images[ReleaseApp.HostAgent] !== undefined)
         assert.deepEqual(ReleaseDescriptorCodec.ChartOf(decoded), descriptor.chart)
         const signature = ReleaseSignature.Sign(OciRegistryClient.DigestOf(bytes), keys.Private)
@@ -173,7 +173,7 @@ describe('ReleasePublisher with the engine chart', () =>
         }
     }
 
-    it('publishes schema 4 binding the chart the registry holds at the release version and all ten images', async () =>
+    it('publishes schema 4 binding the chart the registry holds at the release version and all nine images', async () =>
     {
         const f = new Publishing()
         const digest = Schema3Fixture.PushChart(f.World, ReleaseWorld.ReleaseVersion)

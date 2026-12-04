@@ -259,7 +259,7 @@ describe('ContainerTemplateCli', () =>
             [],
             ['build', '--app', 'pragmatic-hive-agent'],
             ['render', '--app', 'pragmatic-hive-agent', '--entry', 'src/a.ts', '--out', CliFixture.Out('x'), '--force', 'yes'],
-            ['render', '--app', 'pragmatic-hive-agent', '--app', 'pragmatic-ui-unpack', '--entry', 'src/a.ts', '--out', CliFixture.Out('x')],
+            ['render', '--app', 'pragmatic-hive-agent', '--app', 'pragmatic-tenant-idp', '--entry', 'src/a.ts', '--out', CliFixture.Out('x')],
             ['render', '--app', 'pragmatic-hive-agent', '--entry'],
         ])
         {
@@ -303,13 +303,13 @@ describe('ContainerComponentSource', () =>
         const source = new ContainerComponentSource(ReleaseApp.HiveAgent, () => CliFixture.Descriptor(ReleaseApp.HiveAgent))
         assert.equal(source.Of(ReleaseApp.HiveAgent).Name, ReleaseApp.HiveAgent)
         assert.deepEqual(source.All().map(([app]) => app), [ReleaseApp.HiveAgent])
-        assert.throws(() => source.Of(ReleaseApp.UiUnpack), /pragmatic-ui-unpack/)
+        assert.throws(() => source.Of(ReleaseApp.TenantIdp), /pragmatic-tenant-idp/)
     })
 
     it('refuses a descriptor named for another component', () =>
     {
-        const source = new ContainerComponentSource(ReleaseApp.HiveAgent, () => CliFixture.Descriptor(ReleaseApp.UiUnpack))
-        assert.throws(() => source.Of(ReleaseApp.HiveAgent), /pragmatic-ui-unpack/)
+        const source = new ContainerComponentSource(ReleaseApp.HiveAgent, () => CliFixture.Descriptor(ReleaseApp.TenantIdp))
+        assert.throws(() => source.Of(ReleaseApp.HiveAgent), /pragmatic-tenant-idp/)
     })
 
     it('emit-all writes the bake override for the image target named after the app', () =>

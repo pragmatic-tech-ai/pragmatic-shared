@@ -189,10 +189,6 @@ export class ContainerProfiles
             ImageTest: false, StartSmoke: true, HelmChart: ContainerProfiles.NoChart, ClosureCheck: true, VersionManifest: ContainerProfiles.RootManifest,
             DockerIgnore: ContainerProfiles.TenantIdpDockerIgnore, GitIgnore: ContainerProfiles.TenantIdpGitIgnore,
         }],
-        [ReleaseApp.UiUnpack, {
-            Kind: ContainerKind.Node, MultiArch: false, AptPackages: ContainerProfiles.None, ProvisioningTools: false, Env: [], Ports: [],
-            ImageTest: false, StartSmoke: true, HelmChart: ContainerProfiles.NoChart, ClosureCheck: true, VersionManifest: ContainerProfiles.RootManifest,
-        }],
         // The host agent (C5.1) runs on a hosting machine with host networking, the Docker socket and its state directory
         // mounted: it drives kind, helm and kubectl from its image and listens on no port. amd64 only (no arm64 host yet).
         [ReleaseApp.HostAgent, {

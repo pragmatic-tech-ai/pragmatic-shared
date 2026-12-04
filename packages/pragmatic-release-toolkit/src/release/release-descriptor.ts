@@ -17,10 +17,10 @@ export type ReleaseImages = Omit<Record<ReleaseApp, ReleaseImage>, ReleaseApp.Po
     & { [ReleaseApp.Postgres]?: ReleaseImage; [ReleaseApp.HostAgent]?: ReleaseImage }
 
 /**
- * Schema 1: the eight Node apps (ReleaseApps.Schema1Apps). Schema 2: ReleaseApps.Schema2Apps, adding pragmatic-postgres, and
+ * Schema 1: the seven Node apps (ReleaseApps.Schema1Apps). Schema 2: ReleaseApps.Schema2Apps, adding pragmatic-postgres, and
  * per image the component descriptor digest. Schema 3: schema 2 plus the management engine chart (`chart`), whose manifest
  * digest the descriptor signature then binds with the images. Schema 4: schema 3 plus the pragmatic-host-agent image
- * (ReleaseApps.All, ten images).
+ * (ReleaseApps.All, nine images).
  */
 export type ReleaseDescriptorSchema = 1 | 2 | 3 | 4
 

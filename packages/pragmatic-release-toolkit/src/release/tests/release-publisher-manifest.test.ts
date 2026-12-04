@@ -329,13 +329,13 @@ describe('ReleasePublishCli with a release manifest', () =>
 
     it('assemble prints each problem as <app>: <sentence> and exits 1', async () =>
     {
-        await ManifestCli.With(new AssembleFixture(ReleaseApp.UiUnpack), async cli =>
+        await ManifestCli.With(new AssembleFixture(ReleaseApp.TenantIdp), async cli =>
         {
             assert.equal(await cli.Run('assemble', '--manifest', cli.Manifest), 1)
             assert.deepEqual(cli.Errors, [
-                ReleaseApp.UiUnpack + ': ' + ReleaseManifestProblemKind.ImageMissing,
-                ReleaseApp.UiUnpack + ': ' + ReleaseManifestProblemKind.AssetMissing,
-                ReleaseApp.UiUnpack + ': ' + ReleaseManifestProblemKind.CommitMissing,
+                ReleaseApp.TenantIdp + ': ' + ReleaseManifestProblemKind.ImageMissing,
+                ReleaseApp.TenantIdp + ': ' + ReleaseManifestProblemKind.AssetMissing,
+                ReleaseApp.TenantIdp + ': ' + ReleaseManifestProblemKind.CommitMissing,
             ])
         })
     })

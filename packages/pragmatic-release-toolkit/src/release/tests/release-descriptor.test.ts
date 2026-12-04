@@ -77,7 +77,7 @@ describe('ReleaseDescriptorCodec', () =>
     it('rejects a missing image entry', () =>
     {
         const d = DescriptorFixture.Make() as unknown as { images: Record<string, unknown> }
-        delete d.images[ReleaseApp.UiUnpack]
+        delete d.images[ReleaseApp.TenantIdp]
         assert.throws(() => ReleaseDescriptorCodec.Decode(DescriptorFixture.Bytes(d)), ReleaseDescriptorInvalidError)
     })
 
@@ -94,13 +94,13 @@ describe('ReleaseDescriptorCodec', () =>
         assert.throws(() => ReleaseDescriptorCodec.Decode(DescriptorFixture.Bytes(d)), ReleaseDescriptorInvalidError)
     })
 
-    it('writes schema 2, which carries the nine apps up to pragmatic-postgres (pinned, never the host agent)', () =>
+    it('writes schema 2, which carries the eight apps up to pragmatic-postgres (pinned, never the host agent)', () =>
     {
         assert.equal(ReleaseDescriptorCodec.CurrentSchema, 2)
         assert.deepEqual(ReleaseDescriptorCodec.AppsOf(2), ReleaseApps.Schema2Apps)
         assert.deepEqual(ReleaseDescriptorCodec.AppsOf(2), [
             ReleaseApp.PlatformAdmin, ReleaseApp.PlatformEdge, ReleaseApp.EnvServer, ReleaseApp.EnvGateway, ReleaseApp.HiveAgent,
-            ReleaseApp.TenantAdmin, ReleaseApp.TenantIdp, ReleaseApp.UiUnpack, ReleaseApp.Postgres,
+            ReleaseApp.TenantAdmin, ReleaseApp.TenantIdp, ReleaseApp.Postgres,
         ])
         assert.deepEqual(ReleaseDescriptorCodec.AppsOf(3), ReleaseApps.Schema2Apps)
         assert.deepEqual(ReleaseDescriptorCodec.AppsOf(1), ReleaseApps.Schema2Apps.filter(app => app !== ReleaseApp.Postgres))

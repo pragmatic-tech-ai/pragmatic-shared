@@ -9,14 +9,13 @@ export enum ReleaseApp
     HiveAgent = 'pragmatic-hive-agent',
     TenantAdmin = 'pragmatic-tenant-admin',
     TenantIdp = 'pragmatic-tenant-idp',
-    UiUnpack = 'pragmatic-ui-unpack',
     Postgres = 'pragmatic-postgres',
     HostAgent = 'pragmatic-host-agent',
 }
 
 export class ReleaseApps
 {
-    /** The eight Node apps a schema-1 release descriptor carries (pinned: later apps never join schema 1). */
+    /** The seven Node apps a schema-1 release descriptor carries (pinned: later apps never join schema 1). */
     public static readonly Schema1Apps: readonly ReleaseApp[] = [
         ReleaseApp.PlatformAdmin,
         ReleaseApp.PlatformEdge,
@@ -25,20 +24,19 @@ export class ReleaseApps
         ReleaseApp.HiveAgent,
         ReleaseApp.TenantAdmin,
         ReleaseApp.TenantIdp,
-        ReleaseApp.UiUnpack,
     ]
 
-    /** The nine images a schema-2 or schema-3 release descriptor carries: schema 1 plus `pragmatic-postgres` (pinned). */
+    /** The eight images a schema-2 or schema-3 release descriptor carries: schema 1 plus `pragmatic-postgres` (pinned). */
     public static readonly Schema2Apps: readonly ReleaseApp[] = [...ReleaseApps.Schema1Apps, ReleaseApp.Postgres]
 
     /**
-     * The Node apps, each a container repository whose image the closure check measures: schema 1's eight plus
+     * The Node apps, each a container repository whose image the closure check measures: schema 1's seven plus
      * `pragmatic-host-agent` (C5.1, the agent on a hosting machine that places Hosted hives).
      */
     public static readonly NodeApps: readonly ReleaseApp[] = [...ReleaseApps.Schema1Apps, ReleaseApp.HostAgent]
 
     /**
-     * Every image a release ships (release.json requires each, a schema-4 descriptor carries each): the schema-2 nine
+     * Every image a release ships (release.json requires each, a schema-4 descriptor carries each): the schema-2 eight
      * (`pragmatic-postgres` is docker/postgres/Dockerfile, the Postgres a hive or the platform host runs) plus
      * `pragmatic-host-agent`.
      */

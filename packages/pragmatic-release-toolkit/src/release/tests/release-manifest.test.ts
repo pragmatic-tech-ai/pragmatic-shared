@@ -40,7 +40,7 @@ describe('ReleaseManifest.Parse', () =>
         assert.equal(doc.schema, 1)
         assert.equal(doc.version, ReleaseWorld.ReleaseVersion)
         assert.deepEqual(Object.keys(doc.components).sort(), [...ReleaseApps.All].sort())
-        assert.equal(ReleaseApps.All.length, 10)
+        assert.equal(ReleaseApps.All.length, 9)
         for (const app of ReleaseApps.All)
         {
             assert.deepEqual(doc.components[app], {
@@ -68,10 +68,10 @@ describe('ReleaseManifest.Parse', () =>
     it('refuses an unknown app, echoing its name only when it has a plain name shape', () =>
     {
         const world = new ReleaseWorld()
-        const plain = Edit.Text(world, doc => { doc.components[Edit.Stranger] = doc.components[ReleaseApp.UiUnpack] })
+        const plain = Edit.Text(world, doc => { doc.components[Edit.Stranger] = doc.components[ReleaseApp.HiveAgent] })
         assert.throws(() => ReleaseManifest.Parse(plain), (error: unknown) =>
             error instanceof ReleaseManifestUnknownAppError && error.message.includes(Edit.Stranger))
-        const odd = Edit.Text(world, doc => { doc.components[Edit.BadName] = doc.components[ReleaseApp.UiUnpack] })
+        const odd = Edit.Text(world, doc => { doc.components[Edit.BadName] = doc.components[ReleaseApp.HiveAgent] })
         assert.throws(() => ReleaseManifest.Parse(odd), (error: unknown) =>
             error instanceof ReleaseManifestUnknownAppError && !error.message.includes(Edit.BadName))
     })
@@ -190,7 +190,7 @@ describe('ReleaseManifest.Check', () =>
     {
         const world = new ReleaseWorld()
         const keyOf = (app: ReleaseApp): string => FakeComponentAssets.KeyOf(ReleaseWorld.Repository(app), ReleaseWorld.ComponentVersion)
-        world.Assets.Assets.delete(keyOf(ReleaseApp.UiUnpack))
+        world.Assets.Assets.delete(keyOf(ReleaseApp.HostAgent))
         const foreign = ReleaseWorld.AssetOf(ReleaseApp.EnvServer, ReleaseWorld.ComponentVersion)
         world.Assets.Assets.set(keyOf(ReleaseApp.TenantIdp), foreign)
         world.Digests.set(ReleaseApp.TenantIdp, world.PutImage(ReleaseApp.TenantIdp, OciRegistryClient.DigestOf(foreign), ReleaseWorld.ImagePrefix + 'foreign'))
@@ -199,7 +199,7 @@ describe('ReleaseManifest.Check', () =>
         assert.deepEqual(problems, [
             { App: ReleaseApp.PlatformEdge, Kind: ReleaseManifestProblemKind.CommitMissing },
             { App: ReleaseApp.TenantIdp, Kind: ReleaseManifestProblemKind.AssetForeign },
-            { App: ReleaseApp.UiUnpack, Kind: ReleaseManifestProblemKind.AssetMissing },
+            { App: ReleaseApp.HostAgent, Kind: ReleaseManifestProblemKind.AssetMissing },
         ])
     })
 
@@ -230,9 +230,9 @@ describe('ReleaseManifest.Check', () =>
 
         const repushed = new ReleaseWorld()
         const doc = ReleaseManifest.Parse(repushed.ManifestText())
-        repushed.PutImage(ReleaseApp.UiUnpack, repushed.ComponentDigests.get(ReleaseApp.UiUnpack) as string, ReleaseWorld.ImagePrefix + 'rebuilt')
+        repushed.PutImage(ReleaseApp.HiveAgent, repushed.ComponentDigests.get(ReleaseApp.HiveAgent) as string, ReleaseWorld.ImagePrefix + 'rebuilt')
         assert.deepEqual(await ReleaseManifest.Check(doc, repushed.Client(), repushed.Assets, ReleaseWorld.Namespace),
-            [{ App: ReleaseApp.UiUnpack, Kind: ReleaseManifestProblemKind.CommitForeign }])
+            [{ App: ReleaseApp.HiveAgent, Kind: ReleaseManifestProblemKind.CommitForeign }])
     })
 
     it('reports CommitForeign when only the <version> tag moved, and when the image has no git-<commit> tag', async () =>

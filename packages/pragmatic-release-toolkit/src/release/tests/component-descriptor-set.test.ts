@@ -12,7 +12,7 @@ import { ReleaseApp } from '../release-tag.js'
 class TwoComponents implements IReleaseComponentSource
 {
     public static readonly Version = '0.1.0'
-    public static readonly Apps: readonly ReleaseApp[] = [ReleaseApp.HiveAgent, ReleaseApp.UiUnpack]
+    public static readonly Apps: readonly ReleaseApp[] = [ReleaseApp.HiveAgent, ReleaseApp.TenantIdp]
 
     public Of(app: ReleaseApp): ComponentDescriptor
     {

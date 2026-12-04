@@ -73,7 +73,6 @@ class TemplateFixture
     /** The plan's (dev-kit A3, Tasks 6-11) render of each container repository. */
     public static readonly Renders: ReadonlyMap<ReleaseApp, ContainerTemplateOptions> = new Map([
         [ReleaseApp.Postgres, { App: ReleaseApp.Postgres, Entry: 'docker/postgres/Dockerfile', UiDirs: [], ExtraCopies: [] }],
-        [ReleaseApp.UiUnpack, { App: ReleaseApp.UiUnpack, Entry: 'src/bin/pragmatic-ui-unpack.ts', UiDirs: [], ExtraCopies: [] }],
         [ReleaseApp.HiveAgent, { App: ReleaseApp.HiveAgent, Entry: 'src/bin/pragmatic-agentd.ts', UiDirs: [], ExtraCopies: [] }],
         [ReleaseApp.HostAgent, { App: ReleaseApp.HostAgent, Entry: 'src/bin/pragmatic-host-agentd.ts', UiDirs: [], ExtraCopies: ['vendor'] }],
         [ReleaseApp.EnvGateway, { App: ReleaseApp.EnvGateway, Entry: 'src/bin/pragmatic-gatewayd.ts', UiDirs: [], ExtraCopies: [] }],
@@ -482,7 +481,7 @@ describe('ContainerTemplate', () =>
         assert.ok(!own[0].includes(' -R'), 'what was copied into it stays root\'s')
         const server = TemplateFixture.Dockerfile(ReleaseApp.EnvServer).Stage('pragmatic-env-server').filter(line => line.includes('chown'))
         assert.deepEqual(server, ['RUN mkdir -p /workspace/pragmatic-env-server/node_modules/@pragmatic-tech-ai/todl && chown 10001:10001 /workspace/pragmatic-env-server/node_modules/@pragmatic-tech-ai/todl'])
-        for (const app of [ReleaseApp.UiUnpack, ReleaseApp.HiveAgent, ReleaseApp.EnvGateway, ReleaseApp.PlatformEdge, ReleaseApp.TenantAdmin])
+        for (const app of [ReleaseApp.HiveAgent, ReleaseApp.EnvGateway, ReleaseApp.PlatformEdge, ReleaseApp.TenantAdmin])
         {
             assert.ok(TemplateFixture.Dockerfile(app).All().every(line => !line.includes('chown')), app)
         }
@@ -549,7 +548,7 @@ describe('ContainerTemplate', () =>
         assert.ok(ignored(ReleaseApp.EnvServer, '.gitignore').includes('docker/tls/'))
         assert.ok(ignored(ReleaseApp.TenantIdp, '.gitignore').includes('data/'))
         assert.ok(ignored(ReleaseApp.TenantIdp, '.dockerignore').includes('data'))
-        for (const app of [ReleaseApp.HiveAgent, ReleaseApp.UiUnpack, ReleaseApp.EnvGateway])
+        for (const app of [ReleaseApp.HiveAgent, ReleaseApp.EnvGateway])
         {
             assert.match(TemplateFixture.File(TemplateFixture.Render(app), '.gitignore'), /test-results\/\n$/, app)
         }
