@@ -31,10 +31,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pragmatic-tech-ai/pragmatic-component": "0.32.0",
-    "@pragmatic-tech-ai/pragmatic-identity": "0.32.0",
-    "@pragmatic-tech-ai/pragmatic-identity-source-oidc": "0.32.0",
-    "@pragmatic-tech-ai/pragmatic-realm-adapters": "0.32.0",
+    "@pragmatic-tech-ai/pragmatic-component": "0.34.0",
+    "@pragmatic-tech-ai/pragmatic-identity": "0.34.0",
+    "@pragmatic-tech-ai/pragmatic-identity-source-oidc": "0.34.0",
+    "@pragmatic-tech-ai/pragmatic-realm-adapters": "0.34.0",
     "ws": "^8.18.0"
   },
   "peerDependencies": {
