@@ -5,6 +5,7 @@ import { RouteAuth } from '../route.js'
 import type { RouteDefinition } from '../route.js'
 import { RoutePattern } from '../route-pattern.js'
 import { HttpMethod } from '../../http/http-method.js'
+import { AutomationCeiling } from '../../automation/automation-ceiling.js'
 
 class Fixture
 {
@@ -79,6 +80,28 @@ test('declaring one method and pattern twice is refused', () =>
 test('a body limit must be a positive integer', () =>
 {
     assert.throws(() => new RouteTable().Add({ ...Fixture.Route(HttpMethod.Post, '/api/x'), BodyLimit: 0 }))
+})
+
+test('a route carries its action id and automation ceiling, and All() enumerates the table', () =>
+{
+    const table = new RouteTable()
+        .Add({ ...Fixture.Route(HttpMethod.Post, '/api/tenants'), ActionId: 'platform.tenant.create', Ceiling: AutomationCeiling.Supervised })
+    assert.equal(table.All()[0].ActionId, 'platform.tenant.create')
+    assert.equal(table.All()[0].Ceiling, AutomationCeiling.Supervised)
+})
+
+test('a route with no action metadata reports undefined and defaults Reads to false', () =>
+{
+    const table = new RouteTable().Add(Fixture.Route(HttpMethod.Post, '/api/x'))
+    assert.equal(table.All()[0].ActionId, undefined)
+    assert.equal(table.All()[0].Ceiling, undefined)
+    assert.equal(table.All()[0].Reads, false)
+})
+
+test('a read-exempt route reports Reads === true', () =>
+{
+    const table = new RouteTable().Add({ ...Fixture.Route(HttpMethod.Post, '/api/search'), Reads: true })
+    assert.equal(table.All()[0].Reads, true)
 })
 
 test('socket routes are declared and matched separately', () =>

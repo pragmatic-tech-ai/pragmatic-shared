@@ -12,6 +12,7 @@ export type { RouteDefinition, SocketRouteDefinition } from './routing/route.js'
 export { RoutePattern } from './routing/route-pattern.js'
 export { RequestContext } from './routing/request-context.js'
 export { SocketContext } from './routing/socket-context.js'
+export { AutomationCeiling } from './automation/automation-ceiling.js'
 
 export { MuralBundle } from './bundle/mural-bundle.js'
 export { SecurityHeaders } from './bundle/security-headers.js'

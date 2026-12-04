@@ -1,5 +1,6 @@
 import type { WebSocket } from 'ws'
 import type { HttpMethod } from '../http/http-method.js'
+import type { AutomationCeiling } from '../automation/automation-ceiling.js'
 import type { RequestContext } from './request-context.js'
 import type { SocketContext } from './socket-context.js'
 import type { IncomingMessage } from 'node:http'
@@ -39,6 +40,14 @@ export interface RouteDefinition
     AppRole?: string | readonly string[]
     /** Default: audited when it is a mutation that reached its handler with a session. */
     Audited?: boolean
+    /** The stable action id (`<console>.<area>.<verb>`) under which this route appears in the automation catalogue.
+     *  Required on every mutating route that is not `Reads`; the completeness test fails the build otherwise. */
+    ActionId?: string
+    /** The automation ceiling for this route's action — the reviewed security artifact. Required alongside ActionId. */
+    Ceiling?: AutomationCeiling
+    /** Marks a mutating-method route (e.g. a POST search/query) that performs no state change, exempting it from the
+     *  action catalogue. Use sparingly: a genuine mutation hidden behind this flag silently escapes governance. */
+    Reads?: boolean
     /** Body limit in bytes (default: the host's DefaultBodyLimit). */
     BodyLimit?: number
     /** The body type the route accepts (default Json); a body of any other type is 415 before the route runs. */
@@ -53,6 +62,10 @@ export interface SocketRouteDefinition
     Auth: RouteAuth
     Role?: string | readonly string[]
     AppRole?: string | readonly string[]
+    /** The stable action id under which this socket upgrade appears in the automation catalogue, if catalogued. */
+    ActionId?: string
+    /** The automation ceiling for this socket upgrade's action, if catalogued. */
+    Ceiling?: AutomationCeiling
     /** The route's own admission, asked after the Host and Origin checks and before the ticket is redeemed: an
      *  UpgradeRefusal is written as plain HTTP before any handshake (the handler never runs); null lets the upgrade
      *  proceed. Throwing destroys the socket. */

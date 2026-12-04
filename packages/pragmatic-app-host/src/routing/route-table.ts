@@ -1,5 +1,6 @@
 import type { HttpMethod } from '../http/http-method.js'
 import { HttpMethods } from '../http/http-method.js'
+import type { AutomationCeiling } from '../automation/automation-ceiling.js'
 import type { RouteDefinition, SocketRouteDefinition } from './route.js'
 import { RoutePattern } from './route-pattern.js'
 
@@ -27,6 +28,24 @@ export class Route
     public get Audited(): boolean
     {
         return this.Definition.Audited ?? HttpMethods.IsMutating(this.Definition.Method)
+    }
+
+    /** The catalogue action id, or undefined when this route carries none. */
+    public get ActionId(): string | undefined
+    {
+        return this.Definition.ActionId
+    }
+
+    /** The catalogue automation ceiling, or undefined when this route carries none. */
+    public get Ceiling(): AutomationCeiling | undefined
+    {
+        return this.Definition.Ceiling
+    }
+
+    /** Whether this route is a read-exempt mutation-method route (no state change, so no catalogue entry). */
+    public get Reads(): boolean
+    {
+        return this.Definition.Reads ?? false
     }
 }
 
@@ -75,6 +94,12 @@ export class RouteTable
         this.routes.push(new Route(definition))
         this.keys.add(key)
         return this
+    }
+
+    /** Every declared HTTP route, in declaration order — the live table the completeness test enumerates. */
+    public All(): readonly Route[]
+    {
+        return this.routes
     }
 
     public AddSocket(definition: SocketRouteDefinition): this
