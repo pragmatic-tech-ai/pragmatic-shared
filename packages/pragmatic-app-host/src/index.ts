@@ -13,6 +13,8 @@ export { RoutePattern } from './routing/route-pattern.js'
 export { RequestContext } from './routing/request-context.js'
 export { SocketContext } from './routing/socket-context.js'
 export { AutomationCeiling } from './automation/automation-ceiling.js'
+export { RouteCatalogue } from './automation/route-catalogue.js'
+export type { CatalogueEntry } from './automation/route-catalogue.js'
 
 export { MuralBundle } from './bundle/mural-bundle.js'
 export { SecurityHeaders } from './bundle/security-headers.js'
