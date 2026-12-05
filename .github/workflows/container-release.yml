@@ -133,6 +133,7 @@ jobs:
       - name: Install
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+          GITHUB_MANAGEMENT_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
         run: npm ci --no-audit --no-fund
       # The repository's rendered files (Dockerfile, bake file, ignore files, tsconfigs, caller workflows, package.json's
       # two fields) are what its installed toolkit renders from package.json `pragmaticContainerTemplate`; a repository
@@ -170,6 +171,7 @@ jobs:
         env:
           UI_DIRS: ${{ inputs.ui-dirs }}
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+          GITHUB_MANAGEMENT_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
         run: |
           for dir in $UI_DIRS; do
             (
