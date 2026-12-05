@@ -14,7 +14,7 @@ export interface AutomationSetting
  *  happens at read time, so a stored value above the ceiling can never win. */
 export class AutomationPolicy
 {
-    private static readonly StarPrincipal = '*'
+    public static readonly StarPrincipal = '*'
     private static readonly SchemaVersion = 1
     private static readonly DefaultTicketLifetimeMs = 86_400_000
     private static readonly DefaultPendingLifetimeMs = 604_800_000
@@ -130,7 +130,6 @@ export class AutomationPolicy
 /** The rules a policy must satisfy to be saved, checked against the live catalogue. Reports every violation found. */
 export class AutomationPolicyRules
 {
-    private static readonly StarPrincipal = '*'
     private static readonly PrincipalShape = /^[a-z0-9][a-z0-9-]{0,62}$/
     private static readonly PairSeparator = '/'
     private static readonly MinTicketLifetimeMs = 300_000
@@ -160,7 +159,7 @@ export class AutomationPolicyRules
             {
                 errors.push(K.ExceedsCeilingMessage + setting.ActionId)
             }
-            if (setting.Principal !== K.StarPrincipal && !K.PrincipalShape.test(setting.Principal))
+            if (setting.Principal !== AutomationPolicy.StarPrincipal && !K.PrincipalShape.test(setting.Principal))
             {
                 errors.push(K.BadPrincipalMessage + setting.Principal)
             }
@@ -171,14 +170,20 @@ export class AutomationPolicyRules
             }
             seen.add(pair)
         }
-        if (policy.TicketLifetimeMs < K.MinTicketLifetimeMs || policy.TicketLifetimeMs > K.MaxTicketLifetimeMs)
+        if (!K.InRange(policy.TicketLifetimeMs, K.MinTicketLifetimeMs, K.MaxTicketLifetimeMs))
         {
             errors.push(K.TicketLifetimeMessage + policy.TicketLifetimeMs)
         }
-        if (policy.PendingLifetimeMs < K.MinPendingLifetimeMs || policy.PendingLifetimeMs > K.MaxPendingLifetimeMs)
+        if (!K.InRange(policy.PendingLifetimeMs, K.MinPendingLifetimeMs, K.MaxPendingLifetimeMs))
         {
             errors.push(K.PendingLifetimeMessage + policy.PendingLifetimeMs)
         }
         return errors
+    }
+
+    /** True for an integer within the inclusive bounds; NaN and fractions are out of range. */
+    private static InRange(value: number, min: number, max: number): boolean
+    {
+        return Number.isInteger(value) && value >= min && value <= max
     }
 }

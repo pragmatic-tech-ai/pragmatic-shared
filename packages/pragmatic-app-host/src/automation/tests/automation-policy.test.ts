@@ -27,8 +27,6 @@ class PolicyFixture
     }
 }
 
-const F = PolicyFixture
-
 test('Default: enabled, no settings, 24h / 7d', () =>
 {
     const d = AutomationPolicy.Default()
@@ -42,101 +40,115 @@ test('Default: enabled, no settings, 24h / 7d', () =>
 
 test('EffectiveLevel: an empty policy gives the ceiling', () =>
 {
-    assert.equal(F.Policy([]).EffectiveLevel(F.Auto, AutomationCeiling.Autonomous, 'c1'), AutomationCeiling.Autonomous)
+    assert.equal(PolicyFixture.Policy([]).EffectiveLevel(PolicyFixture.Auto, AutomationCeiling.Autonomous, 'c1'), AutomationCeiling.Autonomous)
 })
 
 test('EffectiveLevel: a * setting lowers', () =>
 {
-    const p = F.Policy([{ ActionId: F.Auto, Principal: '*', Level: AutomationCeiling.Supervised }])
-    assert.equal(p.EffectiveLevel(F.Auto, AutomationCeiling.Autonomous, 'c1'), AutomationCeiling.Supervised)
+    const p = PolicyFixture.Policy([{ ActionId: PolicyFixture.Auto, Principal: '*', Level: AutomationCeiling.Supervised }])
+    assert.equal(p.EffectiveLevel(PolicyFixture.Auto, AutomationCeiling.Autonomous, 'c1'), AutomationCeiling.Supervised)
 })
 
 test('EffectiveLevel: an exact principal overrides * both ways', () =>
 {
-    const lower = F.Policy([
-        { ActionId: F.Auto, Principal: '*', Level: AutomationCeiling.Autonomous },
-        { ActionId: F.Auto, Principal: 'c1', Level: AutomationCeiling.None },
+    const lower = PolicyFixture.Policy([
+        { ActionId: PolicyFixture.Auto, Principal: '*', Level: AutomationCeiling.Autonomous },
+        { ActionId: PolicyFixture.Auto, Principal: 'c1', Level: AutomationCeiling.None },
     ])
-    assert.equal(lower.EffectiveLevel(F.Auto, AutomationCeiling.Autonomous, 'c1'), AutomationCeiling.None)
-    assert.equal(lower.EffectiveLevel(F.Auto, AutomationCeiling.Autonomous, 'c2'), AutomationCeiling.Autonomous)
-    const higher = F.Policy([
-        { ActionId: F.Auto, Principal: '*', Level: AutomationCeiling.None },
-        { ActionId: F.Auto, Principal: 'c1', Level: AutomationCeiling.Supervised },
+    assert.equal(lower.EffectiveLevel(PolicyFixture.Auto, AutomationCeiling.Autonomous, 'c1'), AutomationCeiling.None)
+    assert.equal(lower.EffectiveLevel(PolicyFixture.Auto, AutomationCeiling.Autonomous, 'c2'), AutomationCeiling.Autonomous)
+    const higher = PolicyFixture.Policy([
+        { ActionId: PolicyFixture.Auto, Principal: '*', Level: AutomationCeiling.None },
+        { ActionId: PolicyFixture.Auto, Principal: 'c1', Level: AutomationCeiling.Supervised },
     ])
-    assert.equal(higher.EffectiveLevel(F.Auto, AutomationCeiling.Autonomous, 'c1'), AutomationCeiling.Supervised)
-    assert.equal(higher.EffectiveLevel(F.Auto, AutomationCeiling.Autonomous, 'c2'), AutomationCeiling.None)
+    assert.equal(higher.EffectiveLevel(PolicyFixture.Auto, AutomationCeiling.Autonomous, 'c1'), AutomationCeiling.Supervised)
+    assert.equal(higher.EffectiveLevel(PolicyFixture.Auto, AutomationCeiling.Autonomous, 'c2'), AutomationCeiling.None)
 })
 
 test('EffectiveLevel: the kill switch gives None even for an Autonomous action', () =>
 {
-    const p = F.Policy([], false)
-    assert.equal(p.EffectiveLevel(F.Auto, AutomationCeiling.Autonomous, 'c1'), AutomationCeiling.None)
+    const p = PolicyFixture.Policy([], false)
+    assert.equal(p.EffectiveLevel(PolicyFixture.Auto, AutomationCeiling.Autonomous, 'c1'), AutomationCeiling.None)
 })
 
 test('EffectiveLevel: a stored setting above the ceiling is clamped', () =>
 {
-    const p = F.Policy([{ ActionId: F.Sup, Principal: '*', Level: AutomationCeiling.Autonomous }])
-    assert.equal(p.EffectiveLevel(F.Sup, AutomationCeiling.Supervised, 'c1'), AutomationCeiling.Supervised)
+    const p = PolicyFixture.Policy([{ ActionId: PolicyFixture.Sup, Principal: '*', Level: AutomationCeiling.Autonomous }])
+    assert.equal(p.EffectiveLevel(PolicyFixture.Sup, AutomationCeiling.Supervised, 'c1'), AutomationCeiling.Supervised)
+})
+
+test('EffectiveLevel: an exact-principal setting above the ceiling is clamped', () =>
+{
+    const p = PolicyFixture.Policy([{ ActionId: PolicyFixture.Sup, Principal: 'c1', Level: AutomationCeiling.Autonomous }])
+    assert.equal(p.EffectiveLevel(PolicyFixture.Sup, AutomationCeiling.Supervised, 'c1'), AutomationCeiling.Supervised)
+})
+
+test('Validate: NaN and non-integer lifetimes are rejected', () =>
+{
+    assert.equal(AutomationPolicyRules.Validate(PolicyFixture.Policy([], true, NaN), PolicyFixture.Catalogue()).length, 1)
+    assert.equal(AutomationPolicyRules.Validate(PolicyFixture.Policy([], true, 300_000.5), PolicyFixture.Catalogue()).length, 1)
+    assert.equal(AutomationPolicyRules.Validate(PolicyFixture.Policy([], true, 86_400_000, NaN), PolicyFixture.Catalogue()).length, 1)
+    assert.equal(AutomationPolicyRules.Validate(PolicyFixture.Policy([], true, 86_400_000, 3_600_000.5), PolicyFixture.Catalogue()).length, 1)
 })
 
 test('Validate: a valid policy has no errors', () =>
 {
-    const p = F.Policy([{ ActionId: F.Auto, Principal: '*', Level: AutomationCeiling.Supervised }, { ActionId: F.Sup, Principal: 'client-1', Level: AutomationCeiling.None }])
-    assert.deepEqual(AutomationPolicyRules.Validate(p, F.Catalogue()), [])
+    const p = PolicyFixture.Policy([{ ActionId: PolicyFixture.Auto, Principal: '*', Level: AutomationCeiling.Supervised }, { ActionId: PolicyFixture.Sup, Principal: 'client-1', Level: AutomationCeiling.None }])
+    assert.deepEqual(AutomationPolicyRules.Validate(p, PolicyFixture.Catalogue()), [])
 })
 
 test('Validate: unknown action id', () =>
 {
-    const errors = AutomationPolicyRules.Validate(F.Policy([{ ActionId: 'x.y.z', Principal: '*', Level: AutomationCeiling.None }]), F.Catalogue())
+    const errors = AutomationPolicyRules.Validate(PolicyFixture.Policy([{ ActionId: 'x.y.z', Principal: '*', Level: AutomationCeiling.None }]), PolicyFixture.Catalogue())
     assert.equal(errors.length, 1)
     assert.ok(errors[0].endsWith('x.y.z'))
 })
 
 test('Validate: level above the ceiling', () =>
 {
-    const errors = AutomationPolicyRules.Validate(F.Policy([{ ActionId: F.Sup, Principal: '*', Level: AutomationCeiling.Autonomous }]), F.Catalogue())
+    const errors = AutomationPolicyRules.Validate(PolicyFixture.Policy([{ ActionId: PolicyFixture.Sup, Principal: '*', Level: AutomationCeiling.Autonomous }]), PolicyFixture.Catalogue())
     assert.equal(errors.length, 1)
-    assert.ok(errors[0].includes(F.Sup))
+    assert.ok(errors[0].includes(PolicyFixture.Sup))
 })
 
 test('Validate: bad principal', () =>
 {
-    const errors = AutomationPolicyRules.Validate(F.Policy([{ ActionId: F.Auto, Principal: 'Bad Principal', Level: AutomationCeiling.None }]), F.Catalogue())
+    const errors = AutomationPolicyRules.Validate(PolicyFixture.Policy([{ ActionId: PolicyFixture.Auto, Principal: 'Bad Principal', Level: AutomationCeiling.None }]), PolicyFixture.Catalogue())
     assert.equal(errors.length, 1)
     assert.ok(errors[0].endsWith('Bad Principal'))
 })
 
 test('Validate: duplicate (action, principal) pair', () =>
 {
-    const s = { ActionId: F.Auto, Principal: 'c1', Level: AutomationCeiling.None }
-    const errors = AutomationPolicyRules.Validate(F.Policy([s, { ...s }]), F.Catalogue())
+    const s = { ActionId: PolicyFixture.Auto, Principal: 'c1', Level: AutomationCeiling.None }
+    const errors = AutomationPolicyRules.Validate(PolicyFixture.Policy([s, { ...s }]), PolicyFixture.Catalogue())
     assert.equal(errors.length, 1)
-    assert.ok(errors[0].endsWith(F.Auto + '/c1'))
+    assert.ok(errors[0].endsWith(PolicyFixture.Auto + '/c1'))
 })
 
 test('Validate: ticket lifetime out of range', () =>
 {
-    assert.equal(AutomationPolicyRules.Validate(F.Policy([], true, 299_999), F.Catalogue()).length, 1)
-    assert.equal(AutomationPolicyRules.Validate(F.Policy([], true, 604_800_001), F.Catalogue()).length, 1)
-    assert.equal(AutomationPolicyRules.Validate(F.Policy([], true, 300_000), F.Catalogue()).length, 0)
+    assert.equal(AutomationPolicyRules.Validate(PolicyFixture.Policy([], true, 299_999), PolicyFixture.Catalogue()).length, 1)
+    assert.equal(AutomationPolicyRules.Validate(PolicyFixture.Policy([], true, 604_800_001), PolicyFixture.Catalogue()).length, 1)
+    assert.equal(AutomationPolicyRules.Validate(PolicyFixture.Policy([], true, 300_000), PolicyFixture.Catalogue()).length, 0)
 })
 
 test('Validate: pending lifetime out of range', () =>
 {
-    assert.equal(AutomationPolicyRules.Validate(F.Policy([], true, 86_400_000, 3_599_999), F.Catalogue()).length, 1)
-    assert.equal(AutomationPolicyRules.Validate(F.Policy([], true, 86_400_000, 2_592_000_001), F.Catalogue()).length, 1)
-    assert.equal(AutomationPolicyRules.Validate(F.Policy([], true, 86_400_000, 3_600_000), F.Catalogue()).length, 0)
+    assert.equal(AutomationPolicyRules.Validate(PolicyFixture.Policy([], true, 86_400_000, 3_599_999), PolicyFixture.Catalogue()).length, 1)
+    assert.equal(AutomationPolicyRules.Validate(PolicyFixture.Policy([], true, 86_400_000, 2_592_000_001), PolicyFixture.Catalogue()).length, 1)
+    assert.equal(AutomationPolicyRules.Validate(PolicyFixture.Policy([], true, 86_400_000, 3_600_000), PolicyFixture.Catalogue()).length, 0)
 })
 
 test('Validate: reports every error, not just the first', () =>
 {
-    const p = F.Policy([{ ActionId: 'x.y.z', Principal: '*', Level: AutomationCeiling.None }], true, 1, 1)
-    assert.equal(AutomationPolicyRules.Validate(p, F.Catalogue()).length, 3)
+    const p = PolicyFixture.Policy([{ ActionId: 'x.y.z', Principal: '*', Level: AutomationCeiling.None }], true, 1, 1)
+    assert.equal(AutomationPolicyRules.Validate(p, PolicyFixture.Catalogue()).length, 3)
 })
 
 test('FromJson(ToJson()) round-trips', () =>
 {
-    const p = new AutomationPolicy(false, [{ ActionId: F.Auto, Principal: 'c1', Level: AutomationCeiling.Supervised }], 400_000, 4_000_000, 'op@example.com', new Date(Date.UTC(2026, 11, 5)))
+    const p = new AutomationPolicy(false, [{ ActionId: PolicyFixture.Auto, Principal: 'c1', Level: AutomationCeiling.Supervised }], 400_000, 4_000_000, 'op@example.com', new Date(Date.UTC(2026, 11, 5)))
     assert.deepEqual(AutomationPolicy.FromJson(p.ToJson()), p)
     assert.deepEqual(AutomationPolicy.FromJson(AutomationPolicy.Default().ToJson()), AutomationPolicy.Default())
 })
