@@ -2,6 +2,8 @@ import type { HttpMethod } from '../http/http-method.js'
 import { HttpMethods } from '../http/http-method.js'
 import type { Route } from '../routing/route-table.js'
 import type { AutomationCeiling } from './automation-ceiling.js'
+import { AutomationLevels } from './automation-ceiling.js'
+import type { ActionProbe } from './action-variant.js'
 
 /** One catalogued mutating action: its stable id, reviewed ceiling, and the route it guards. */
 export interface CatalogueEntry
@@ -10,6 +12,8 @@ export interface CatalogueEntry
     Ceiling: AutomationCeiling
     Method: HttpMethod
     Pattern: string
+    /** True for a discriminated variant entry; false for the route's own (fallback) entry. */
+    Variant: boolean
 }
 
 /** The automation catalogue over a console's live route table: it projects the catalogued mutations (Of) and asserts
@@ -22,6 +26,8 @@ export class RouteCatalogue
     private static readonly MissingIdMessage = 'Mutating route has no catalogue action id: '
     private static readonly MissingCeilingMessage = 'Catalogued route has no automation ceiling: '
     private static readonly BadIdMessage = 'Catalogue action id is not <console>.<area>.<verb>: '
+    private static readonly BadVariantIdMessage = 'Catalogue variant id is not <console>.<area>.<verb>: '
+    private static readonly FallbackNotRestrictiveMessage = 'Route fallback ceiling must be the most restrictive: '
     private static readonly DuplicateIdMessage = 'Duplicate catalogue action id: '
     private static readonly RouteSeparator = ' '
 
@@ -40,7 +46,18 @@ export class RouteCatalogue
                 Ceiling: route.Ceiling!,
                 Method: route.Method,
                 Pattern: route.Definition.Pattern,
+                Variant: false,
             })
+            for (const variant of route.Definition.Variants ?? [])
+            {
+                entries.push({
+                    ActionId: variant.ActionId,
+                    Ceiling: variant.Ceiling,
+                    Method: route.Method,
+                    Pattern: route.Definition.Pattern,
+                    Variant: true,
+                })
+            }
         }
         return entries
     }
@@ -74,7 +91,46 @@ export class RouteCatalogue
                 throw new Error(RouteCatalogue.DuplicateIdMessage + actionId)
             }
             seen.add(actionId)
+            for (const variant of route.Definition.Variants ?? [])
+            {
+                if (!RouteCatalogue.ActionIdShape.test(variant.ActionId))
+                {
+                    throw new Error(RouteCatalogue.BadVariantIdMessage + variant.ActionId)
+                }
+                if (seen.has(variant.ActionId))
+                {
+                    throw new Error(RouteCatalogue.DuplicateIdMessage + variant.ActionId)
+                }
+                seen.add(variant.ActionId)
+                if (AutomationLevels.Rank(route.Ceiling) > AutomationLevels.Rank(variant.Ceiling))
+                {
+                    throw new Error(RouteCatalogue.FallbackNotRestrictiveMessage + where)
+                }
+            }
         }
+    }
+
+    /** The action a request resolves to: the first variant whose Applies is true (a throw counts as false), else the
+     *  route's own id and ceiling as the fallback. */
+    public static Resolve(route: Route, probe: ActionProbe): { ActionId: string | undefined, Ceiling: AutomationCeiling | undefined }
+    {
+        for (const variant of route.Definition.Variants ?? [])
+        {
+            let applies = false
+            try
+            {
+                applies = variant.Applies(probe)
+            }
+            catch
+            {
+                applies = false
+            }
+            if (applies)
+            {
+                return { ActionId: variant.ActionId, Ceiling: variant.Ceiling }
+            }
+        }
+        return { ActionId: route.ActionId, Ceiling: route.Ceiling }
     }
 
     /** Whether the catalogue governs this route: a catalogued mutation — a mutating method that is not flagged `Reads`.

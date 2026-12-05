@@ -1,6 +1,7 @@
 import type { WebSocket } from 'ws'
 import type { HttpMethod } from '../http/http-method.js'
 import type { AutomationCeiling } from '../automation/automation-ceiling.js'
+import type { ActionVariant } from '../automation/action-variant.js'
 import type { RequestContext } from './request-context.js'
 import type { SocketContext } from './socket-context.js'
 import type { IncomingMessage } from 'node:http'
@@ -45,6 +46,12 @@ export interface RouteDefinition
     ActionId?: string
     /** The automation ceiling for this route's action — the reviewed security artifact. Required alongside ActionId. */
     Ceiling?: AutomationCeiling
+    /** Discriminated actions on this route, tried in order against the request's params and body: the first whose
+     *  Applies is true supplies the action id and ceiling. The route's own ActionId/Ceiling is the fallback and must
+     *  be the most restrictive. */
+    Variants?: readonly ActionVariant[]
+    /** Top-level body field names that are redacted in an approval preview. */
+    Sensitive?: readonly string[]
     /** Marks a mutating-method route (e.g. a POST search/query) that performs no state change, exempting it from the
      *  action catalogue. Use sparingly: a genuine mutation hidden behind this flag silently escapes governance. */
     Reads?: boolean

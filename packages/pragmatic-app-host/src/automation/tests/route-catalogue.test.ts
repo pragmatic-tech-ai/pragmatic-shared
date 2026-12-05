@@ -5,6 +5,7 @@ import { RouteAuth } from '../../routing/route.js'
 import type { RouteDefinition } from '../../routing/route.js'
 import { HttpMethod } from '../../http/http-method.js'
 import { AutomationCeiling } from '../automation-ceiling.js'
+import type { ActionProbe, ActionVariant } from '../action-variant.js'
 import { RouteCatalogue } from '../route-catalogue.js'
 
 class Fixture
@@ -12,6 +13,11 @@ class Fixture
     public static Route(definition: Partial<RouteDefinition>): RouteDefinition
     {
         return { Method: HttpMethod.Post, Pattern: '/x', Auth: RouteAuth.Session, Handler: async () => undefined, ...definition }
+    }
+
+    public static Variant(actionId: string, ceiling: AutomationCeiling, applies: (probe: ActionProbe) => boolean): ActionVariant
+    {
+        return { ActionId: actionId, Ceiling: ceiling, Applies: applies }
     }
 
     public static Table(...definitions: readonly RouteDefinition[]): RouteTable
@@ -77,5 +83,96 @@ describe('RouteCatalogue', () =>
                 { ActionId: 'platform.tenant.delete', Ceiling: AutomationCeiling.None, Method: HttpMethod.Delete, Pattern: '/b' },
             ],
         )
+    })
+
+    test('a variant id that is off-shape fails completeness', () =>
+    {
+        const routes = Fixture.Table(Fixture.Route({
+            ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.Supervised,
+            Variants: [Fixture.Variant('bad', AutomationCeiling.Supervised, () => true)],
+        })).All()
+        assert.throws(() => RouteCatalogue.AssertComplete(routes), /Catalogue variant id is not <console>\.<area>\.<verb>: bad/)
+    })
+
+    test('a variant id duplicating another id fails completeness', () =>
+    {
+        const routes = Fixture.Table(
+            Fixture.Route({ Pattern: '/a', ActionId: 'platform.tenant.create', Ceiling: AutomationCeiling.Supervised }),
+            Fixture.Route({
+                Pattern: '/b', ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.Supervised,
+                Variants: [Fixture.Variant('platform.tenant.create', AutomationCeiling.Supervised, () => true)],
+            }),
+        ).All()
+        assert.throws(() => RouteCatalogue.AssertComplete(routes), /Duplicate catalogue action id: platform\.tenant\.create/)
+    })
+
+    test('a fallback ceiling ranking above a variant fails completeness', () =>
+    {
+        const routes = Fixture.Table(Fixture.Route({
+            Pattern: '/a', ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.Autonomous,
+            Variants: [Fixture.Variant('platform.tenant.rename', AutomationCeiling.Supervised, () => true)],
+        })).All()
+        assert.throws(() => RouteCatalogue.AssertComplete(routes), /Route fallback ceiling must be the most restrictive: POST \/a/)
+    })
+
+    test('a fallback at or below every variant passes completeness', () =>
+    {
+        const routes = Fixture.Table(Fixture.Route({
+            ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.Supervised,
+            Variants: [Fixture.Variant('platform.tenant.rename', AutomationCeiling.Autonomous, () => true)],
+        })).All()
+        assert.doesNotThrow(() => RouteCatalogue.AssertComplete(routes))
+    })
+
+    test('Of() lists the fallback then each variant with Variant flags', () =>
+    {
+        const routes = Fixture.Table(Fixture.Route({
+            Pattern: '/a', ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.Supervised,
+            Variants: [Fixture.Variant('platform.tenant.rename', AutomationCeiling.Autonomous, () => true)],
+        })).All()
+        assert.deepEqual(RouteCatalogue.Of(routes), [
+            { ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.Supervised, Method: HttpMethod.Post, Pattern: '/a', Variant: false },
+            { ActionId: 'platform.tenant.rename', Ceiling: AutomationCeiling.Autonomous, Method: HttpMethod.Post, Pattern: '/a', Variant: true },
+        ])
+    })
+
+    test('Resolve picks the first variant applying by param', () =>
+    {
+        const route = Fixture.Table(Fixture.Route({
+            ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.None,
+            Variants: [
+                Fixture.Variant('platform.tenant.a', AutomationCeiling.Supervised, probe => probe.Params.get('kind') === 'a'),
+                Fixture.Variant('platform.tenant.b', AutomationCeiling.Autonomous, probe => probe.Params.get('kind') === 'b'),
+            ],
+        })).All()[0]
+        const resolved = RouteCatalogue.Resolve(route, { Params: new Map([['kind', 'b']]), Body: undefined })
+        assert.deepEqual(resolved, { ActionId: 'platform.tenant.b', Ceiling: AutomationCeiling.Autonomous })
+    })
+
+    test('Resolve picks the first variant applying by body field', () =>
+    {
+        const route = Fixture.Table(Fixture.Route({
+            ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.None,
+            Variants: [
+                Fixture.Variant('platform.tenant.a', AutomationCeiling.Supervised, probe => probe.Body?.mode === 'a'),
+                Fixture.Variant('platform.tenant.b', AutomationCeiling.Supervised, probe => probe.Body?.mode === 'b'),
+            ],
+        })).All()[0]
+        const resolved = RouteCatalogue.Resolve(route, { Params: new Map(), Body: { mode: 'b' } })
+        assert.equal(resolved.ActionId, 'platform.tenant.b')
+    })
+
+    test('Resolve falls back when none applies, when Body is undefined, and when Applies throws', () =>
+    {
+        const route = Fixture.Table(Fixture.Route({
+            ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.None,
+            Variants: [
+                Fixture.Variant('platform.tenant.a', AutomationCeiling.Supervised, probe => probe.Body!.mode === 'a'),
+                Fixture.Variant('platform.tenant.b', AutomationCeiling.Supervised, () => false),
+            ],
+        })).All()[0]
+        const fallback = { ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.None }
+        assert.deepEqual(RouteCatalogue.Resolve(route, { Params: new Map(), Body: undefined }), fallback)
+        assert.deepEqual(RouteCatalogue.Resolve(route, { Params: new Map(), Body: { mode: 'z' } }), fallback)
     })
 })

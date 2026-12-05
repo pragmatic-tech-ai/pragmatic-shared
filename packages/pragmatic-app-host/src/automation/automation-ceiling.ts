@@ -10,3 +10,31 @@ export enum AutomationCeiling
     /** Delegable unattended: the agent does it and audits it. */
     Autonomous = 'autonomous',
 }
+
+/** Ordering and parsing helpers over AutomationCeiling. */
+export class AutomationLevels
+{
+    private static readonly Order: readonly AutomationCeiling[] = [
+        AutomationCeiling.None,
+        AutomationCeiling.Supervised,
+        AutomationCeiling.Autonomous,
+    ]
+
+    /** The level's position in the order: None lowest, Autonomous highest. */
+    public static Rank(level: AutomationCeiling): number
+    {
+        return AutomationLevels.Order.indexOf(level)
+    }
+
+    /** The lower of the two levels. */
+    public static Min(a: AutomationCeiling, b: AutomationCeiling): AutomationCeiling
+    {
+        return AutomationLevels.Rank(a) <= AutomationLevels.Rank(b) ? a : b
+    }
+
+    /** The level named by exactly one of the enum's string values; anything else is undefined. */
+    public static Parse(value: unknown): AutomationCeiling | undefined
+    {
+        return AutomationLevels.Order.find(level => level === value)
+    }
+}
