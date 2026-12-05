@@ -166,6 +166,39 @@ describe('AutomationEndpoint', () =>
         assert.equal(ok.Json().status, 'refused')
     })
 
+    it('refuses a role-less service session with a generic 403 and changes no state', async () =>
+    {
+        const plain = await fixture.SignIn('agent:plain', ['ops'], { pragmatic_principal: 'service' })
+        const answer = await fixture.Send('/api/automation/policy', { Method: 'PUT', Cookie: plain, Json: Routes.Policy({ enabled: false }) })
+        assert.equal(answer.Status, 403)
+        assert.notEqual(answer.Json().error, 'automation_forbidden')
+        const stored = await gate.Policies.Load()
+        assert.equal(stored.Enabled, true)
+        assert.equal(stored.Settings.length, 0)
+    })
+
+    it('shows a service principal its own per-principal level on GET /actions', async () =>
+    {
+        const settings = [{ action: Routes.Auto, principal: 'coordinator', level: 'supervised' }]
+        assert.equal((await fixture.Send('/api/automation/policy', { Method: 'PUT', Cookie: adminCookie, Json: Routes.Policy({ settings }) })).Status, 200)
+        const asService = (await fixture.Send('/api/automation/actions', { Cookie: serviceCookie })).Json().actions as { action: string, level: string }[]
+        assert.equal(asService.find(a => a.action === Routes.Auto)?.level, 'supervised')
+        const asHuman = (await fixture.Send('/api/automation/actions', { Cookie: opsCookie })).Json().actions as { action: string, level: string }[]
+        assert.equal(asHuman.find(a => a.action === Routes.Auto)?.level, 'autonomous')
+    })
+
+    it('notes the resolution of an approval exactly in the audit', async () =>
+    {
+        const first = await fixture.Send('/api/sup', { Method: 'POST', Cookie: serviceCookie, Json: { a: 1 } })
+        const approveId = (first.Json().approval as { id: string }).id
+        await fixture.Send('/api/automation/approvals/' + approveId + '/approve', { Method: 'POST', Cookie: adminCookie, Json: {} })
+        assert.equal((await fixture.AuditRepository.Recent(1))[0]?.Note, 'approval ' + approveId + ' approved')
+        const second = await fixture.Send('/api/sup', { Method: 'POST', Cookie: serviceCookie, Json: { a: 2 } })
+        const refuseId = (second.Json().approval as { id: string }).id
+        await fixture.Send('/api/automation/approvals/' + refuseId + '/refuse', { Method: 'POST', Cookie: adminCookie, Json: { reason: 'no' } })
+        assert.equal((await fixture.AuditRepository.Recent(1))[0]?.Note, 'approval ' + refuseId + ' refused')
+    })
+
     it('runs the full flow over HTTP: queue, approve, redeem, audited by the right actors', async () =>
     {
         const queued = await fixture.Send('/api/sup', { Method: 'POST', Cookie: serviceCookie, Json: { x: 1 } })

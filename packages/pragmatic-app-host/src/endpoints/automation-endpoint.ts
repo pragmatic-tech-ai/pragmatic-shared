@@ -199,6 +199,7 @@ export class AutomationEndpoint
         ctx.WriteJson(K.StatusOk, approval.ToView(now))
     }
 
+    // Reuses the same options.Resolver roles the registered Resolver routes use, so this in-handler human check matches route-level authorization.
     private IsResolver(session: SessionRecord): boolean
     {
         const resolver = this.options.Resolver
