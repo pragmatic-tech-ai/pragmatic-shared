@@ -69,6 +69,16 @@ class Fixture
     }
 }
 
+/** A store whose single-use redemption always fails — a race lost to another worker, or a replica that already spent
+ *  the ticket. Every other operation behaves exactly as the in-memory store. */
+class ConsumeDeniedRepository extends InMemoryApprovalRepository
+{
+    public Consume(): Promise<boolean>
+    {
+        return Promise.resolve(false)
+    }
+}
+
 class Check
 {
     public static Conflict(d: GateDecision, reason: GateConflictReason): void
@@ -240,6 +250,18 @@ describe('AutomationGate', () =>
         const sup = Fixture.SupRoute()
         const id = await f.Queue(sup, '{}')
         Check.Conflict(await f.Gate.Decide(Fixture.Input(sup, '{}', Fixture.Principal, id)), GateConflictReason.NotApproved)
+    })
+
+    test('a lost Consume on an approved, live ticket conflicts used — deterministically, no race', async () =>
+    {
+        const gate = new AutomationGate(new InMemoryAutomationPolicyRepository(), new ConsumeDeniedRepository(), () => Fixture.Now)
+        const sup = Fixture.SupRoute()
+        const queued = await gate.Decide(Fixture.Input(sup, '{}'))
+        const id = (queued as { Approval: { Id: string } }).Approval.Id
+        assert.equal(await gate.Approvals.Resolve(id, ApprovalStatus.Approved, 'op-1', undefined, new Date(Fixture.Now.getTime() + 3_600_000), Fixture.Now), true)
+        // Get returns an Approved approval whose ticket is live, so every pre-check passes; only Consume fails. The
+        // gate must map that to a used conflict and never run.
+        Check.Conflict(await gate.Decide(Fixture.Input(sup, '{}', Fixture.Principal, id)), GateConflictReason.Used)
     })
 
     test('two concurrent redeems: exactly one runs, the other conflicts used', async () =>
