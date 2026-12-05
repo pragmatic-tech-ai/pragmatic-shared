@@ -13,7 +13,7 @@ import { CustomerApiError, CustomerErrorCode, NotEntitledReason } from '../error
 import { CreateTenantRequest, ListTenantsRequest, TenantView } from '../dto/tenant.js'
 import {
     EnrolmentStart, EnvironmentReport, EnvironmentRequest, HiveHealth, HiveLevel, HiveLevels, HiveView, LeaveHiveRequest, ListHivesRequest, RequestedEnvironmentPurpose,
-    RequestEnvironmentRequest, StartEnrolmentRequest,
+    RequestEnvironmentRequest, StartEnrolmentRequest, SuggestRelayedLabelRequest, SuggestedRelayedLabel, ConsoleAddressChoice,
 } from '../dto/hive.js'
 import { DomainVerification, DomainVerificationRequest, DomainVerificationState } from '../dto/domain.js'
 import { ContractHost } from './support/contract-host.js'
@@ -115,6 +115,12 @@ class MemoryPlatform implements ICustomerApiService
             throw new CustomerApiError(CustomerErrorCode.HiveTakesNoIntents)
         }
         return new EnvironmentRequest('inabcdefghijkl', hive.HiveId, hive.Level, new Date('2026-12-01T00:00:00.000Z'))
+    }
+
+    public async SuggestRelayedLabel(customer: CentralLoginSubject, request: SuggestRelayedLabelRequest): Promise<SuggestedRelayedLabel>
+    {
+        CustomerApiGate.RequireAdmin(request.ClientId, this.Statements.get(request.ClientId), customer)
+        return new SuggestedRelayedLabel(request.TenantId + '-7x2')
     }
 }
 
@@ -219,6 +225,16 @@ describe('customer API: cabinet -> edge -> platform admin console', () =>
         assert.equal(connected.ExpiresAt?.toISOString(), '2026-11-20T11:00:00.000Z')
         const hosted = await cabinet.StartEnrolment('alice-token', new StartEnrolmentRequest('acme', 'acme-main', HiveLevel.Hosted))
         assert.deepEqual([hosted.InstallCommand, hosted.PlacementId], [null, 'placement-1'])
+    })
+
+    it('carries the relayed console-address choice and suggests a label through the edge', async () =>
+    {
+        platform.State(EntitlementState.Active, { hives: 5 })
+        const connected = await cabinet.StartEnrolment('alice-token', new StartEnrolmentRequest('acme', 'acme-main', HiveLevel.Enrolled, ConsoleAddressChoice.RelayedHiveSubdomain, 'acme-7x2'))
+        assert.equal(connected.Level, HiveLevel.Enrolled)
+        const suggested = await cabinet.SuggestRelayedLabel('alice-token', new SuggestRelayedLabelRequest('acme', 'acme-main'))
+        assert.equal(suggested.Label, 'acme-main-7x2')
+        await Refused.With(cabinet.SuggestRelayedLabel('mallory-token', new SuggestRelayedLabelRequest('acme', 'acme-main')), CustomerErrorCode.NotAdminOfClient)
     })
 
     it('lists hives with health and environment reports, and leaves one', async () =>

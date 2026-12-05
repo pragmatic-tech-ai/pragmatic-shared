@@ -11,6 +11,7 @@ export enum CustomerOperation
     CheckDomainVerification = 'check-domain-verification',
     LeaveHive = 'leave-hive',
     RequestEnvironment = 'request-environment',
+    SuggestRelayedLabel = 'suggest-relayed-label',
 }
 
 /**

@@ -40,13 +40,48 @@ export class HiveLevels
     }
 }
 
-/** `start-enrolment`: start bringing a hive of `Level` under the tenant. */
+/** Where an Enrolled or Delegated hive's console is reached (the cabinet's pick at enrolment). */
+export enum ConsoleAddressChoice
+{
+    /** The customer's own domain (the default). */
+    OwnDomain = 'own-domain',
+    /** `<label>.hives.pragmatic-tech.ai`, relayed through the agent's tunnel. */
+    RelayedHiveSubdomain = 'relayed-hive-subdomain',
+}
+
+/** The label of a relayed hive's `<label>.hives.pragmatic-tech.ai` host: a single DNS label. */
+export class RelayedLabels
+{
+    public static readonly Pattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+}
+
+export interface StartEnrolmentRequestJson
+{
+    ClientId: string
+    TenantId: string
+    Level: HiveLevel
+    ConsoleAddress?: ConsoleAddressChoice
+    Label?: string
+}
+
+/**
+ * `start-enrolment`: start bringing a hive of `Level` under the tenant. `ConsoleAddress` defaults to the customer's own
+ * domain (and is then not written); the relayed choice carries the `Label` of its `<label>.hives.pragmatic-tech.ai`.
+ */
 export class StartEnrolmentRequest
 {
-    private static readonly Field = { ClientId: CustomerIds.ClientIdField, TenantId: CustomerIds.TenantIdField, Level: CustomerIds.LevelField } as const
+    private static readonly Field = { ClientId: CustomerIds.ClientIdField, TenantId: CustomerIds.TenantIdField, Level: CustomerIds.LevelField, ConsoleAddress: 'ConsoleAddress', Label: 'Label' } as const
     private static readonly Members: readonly string[] = Object.values(StartEnrolmentRequest.Field)
+    private static readonly Choices: readonly ConsoleAddressChoice[] = Object.values(ConsoleAddressChoice)
+    private static readonly RelayedNeedsLabelMessage = 'body: a relayed console address needs a Label'
+    private static readonly LabelOnlyRelayedMessage = 'body: a Label belongs to the relayed console address only'
 
-    public constructor(public readonly ClientId: string, public readonly TenantId: string, public readonly Level: HiveLevel)
+    public constructor(
+        public readonly ClientId: string,
+        public readonly TenantId: string,
+        public readonly Level: HiveLevel,
+        public readonly ConsoleAddress: ConsoleAddressChoice = ConsoleAddressChoice.OwnDomain,
+        public readonly Label: string | null = null)
     {
     }
 
@@ -54,12 +89,36 @@ export class StartEnrolmentRequest
     {
         const F = StartEnrolmentRequest.Field
         const fields = JsonFields.Of(value).OnlyKnown(StartEnrolmentRequest.Members)
-        return new StartEnrolmentRequest(CustomerIds.ClientId(fields), fields.String(F.TenantId, { Pattern: CustomerIds.TenantIdPattern }), fields.Enum(F.Level, HiveLevels.All))
+        const request = new StartEnrolmentRequest(
+            CustomerIds.ClientId(fields),
+            fields.String(F.TenantId, { Pattern: CustomerIds.TenantIdPattern }),
+            fields.Enum(F.Level, HiveLevels.All),
+            fields.OptionalEnum(F.ConsoleAddress, StartEnrolmentRequest.Choices, ConsoleAddressChoice.OwnDomain),
+            fields.NullableString(F.Label, { Pattern: RelayedLabels.Pattern }))
+        const relayed = request.ConsoleAddress === ConsoleAddressChoice.RelayedHiveSubdomain
+        if (relayed && request.Label === null)
+        {
+            throw new BadRequestProblem(StartEnrolmentRequest.RelayedNeedsLabelMessage)
+        }
+        if (!relayed && request.Label !== null)
+        {
+            throw new BadRequestProblem(StartEnrolmentRequest.LabelOnlyRelayedMessage)
+        }
+        return request
     }
 
-    public ToJson(): { ClientId: string, TenantId: string, Level: HiveLevel }
+    public ToJson(): StartEnrolmentRequestJson
     {
-        return { ClientId: this.ClientId, TenantId: this.TenantId, Level: this.Level }
+        const json: StartEnrolmentRequestJson = { ClientId: this.ClientId, TenantId: this.TenantId, Level: this.Level }
+        if (this.ConsoleAddress !== ConsoleAddressChoice.OwnDomain)
+        {
+            json.ConsoleAddress = this.ConsoleAddress
+        }
+        if (this.Label !== null)
+        {
+            json.Label = this.Label
+        }
+        return json
     }
 }
 
@@ -381,5 +440,47 @@ export class LeaveHiveRequest
     public ToJson(): { ClientId: string, HiveId: string }
     {
         return { ClientId: this.ClientId, HiveId: this.HiveId }
+    }
+}
+
+/** `suggest-relayed-label`: ask for a free subdomain label for a relayed hive of the tenant (side-effect free). */
+export class SuggestRelayedLabelRequest
+{
+    private static readonly Members: readonly string[] = [CustomerIds.ClientIdField, CustomerIds.TenantIdField]
+
+    public constructor(public readonly ClientId: string, public readonly TenantId: string)
+    {
+    }
+
+    public static Parse(value: unknown): SuggestRelayedLabelRequest
+    {
+        const fields = JsonFields.Of(value).OnlyKnown(SuggestRelayedLabelRequest.Members)
+        return new SuggestRelayedLabelRequest(CustomerIds.ClientId(fields), fields.String(CustomerIds.TenantIdField, { Pattern: CustomerIds.TenantIdPattern }))
+    }
+
+    public ToJson(): { ClientId: string, TenantId: string }
+    {
+        return { ClientId: this.ClientId, TenantId: this.TenantId }
+    }
+}
+
+/** `suggest-relayed-label` answer: a label that is valid and, when asked, held by no hive or placement. */
+export class SuggestedRelayedLabel
+{
+    private static readonly LabelField = 'Label'
+
+    public constructor(public readonly Label: string)
+    {
+    }
+
+    public static Parse(value: unknown): SuggestedRelayedLabel
+    {
+        const fields = JsonFields.Of(value).OnlyKnown([SuggestedRelayedLabel.LabelField])
+        return new SuggestedRelayedLabel(fields.String(SuggestedRelayedLabel.LabelField, { Pattern: RelayedLabels.Pattern }))
+    }
+
+    public ToJson(): { Label: string }
+    {
+        return { Label: this.Label }
     }
 }

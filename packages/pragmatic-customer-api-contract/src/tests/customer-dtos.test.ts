@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { BadRequestProblem } from '@pragmatic-tech-ai/pragmatic-app-host'
 import { EntitlementDecision } from '@pragmatic-tech-ai/pragmatic-entitlements-contract'
 import { CreateTenantRequest, TenantList } from '../dto/tenant.js'
-import { EnrolmentStart, HiveLevel, HiveList, StartEnrolmentRequest } from '../dto/hive.js'
+import { ConsoleAddressChoice, EnrolmentStart, HiveLevel, HiveList, StartEnrolmentRequest, SuggestedRelayedLabel, SuggestRelayedLabelRequest } from '../dto/hive.js'
 import { DomainVerification, DomainVerificationRequest, EmailDomain } from '../dto/domain.js'
 import { CustomerApiError, CustomerErrorCode, CustomerErrorCodes, NotEntitledReason } from '../errors/customer-api-error.js'
 import { CustomerApiLink, CustomerOperation } from '../customer-api-link.js'
@@ -25,6 +25,31 @@ describe('customer API DTOs', () =>
         Dto.RoundTrips(value => HiveList.Parse(value), { Hives: [{ HiveId: 'h1', TenantId: 'acme-main', Level: 'delegated', Home: false, Health: 'pending', LastReportAt: null, Environments: [] }] })
         Dto.RoundTrips(value => DomainVerification.Parse(value), { TenantId: 'acme-main', Domain: 'acme.com', State: 'failed', RecordType: 'TXT', RecordName: '_p.acme.com', RecordValue: 'v' })
         Dto.RoundTrips(value => EnrolmentStart.Parse(value), { Level: 'delegated', InstallCommand: 'helm install x', EnrolmentCode: 'abcdefghijklmnop', ExpiresAt: '2026-11-20T11:00:00.000Z', PlacementId: null })
+    })
+
+    it('round-trips the relayed console-address choice and the label-suggest DTOs', () =>
+    {
+        Dto.RoundTrips(value => StartEnrolmentRequest.Parse(value), { ClientId: 'acme', TenantId: 'acme-main', Level: 'enrolled', ConsoleAddress: 'relayed-hive-subdomain', Label: 'acme-7x2' })
+        Dto.RoundTrips(value => SuggestRelayedLabelRequest.Parse(value), { ClientId: 'acme', TenantId: 'acme-main' })
+        Dto.RoundTrips(value => SuggestedRelayedLabel.Parse(value), { Label: 'acme-7x2' })
+    })
+
+    it('parses an own-domain request with the console address absent, and writes it back unchanged', () =>
+    {
+        const json = { ClientId: 'acme', TenantId: 'acme-main', Level: 'enrolled' }
+        const request = StartEnrolmentRequest.Parse(json)
+        assert.equal(request.ConsoleAddress, ConsoleAddressChoice.OwnDomain)
+        assert.equal(request.Label, null)
+        assert.deepEqual(request.ToJson(), json)
+    })
+
+    it('refuses a relayed request without a valid label, and a label on an own-domain request', () =>
+    {
+        const base = { ClientId: 'acme', TenantId: 'acme-main', Level: 'enrolled' }
+        assert.throws(() => StartEnrolmentRequest.Parse({ ...base, ConsoleAddress: 'relayed-hive-subdomain' }), BadRequestProblem)
+        assert.throws(() => StartEnrolmentRequest.Parse({ ...base, ConsoleAddress: 'relayed-hive-subdomain', Label: 'Not A Label' }), BadRequestProblem)
+        assert.throws(() => StartEnrolmentRequest.Parse({ ...base, ConsoleAddress: 'nowhere', Label: 'acme-7x2' }), BadRequestProblem)
+        assert.throws(() => StartEnrolmentRequest.Parse({ ...base, Label: 'acme-7x2' }), BadRequestProblem)
     })
 
     it('holds an enrolment start to the shape of its level', () =>
@@ -62,5 +87,6 @@ describe('customer API DTOs', () =>
         assert.equal(CustomerApiLink.InternalPathOf(CustomerOperation.CreateTenant), '/internal/customer/v1/create-tenant')
         assert.equal(CustomerApiLink.OperationOfPublicPath('/api/customer/v1/leave-hive'), CustomerOperation.LeaveHive)
         assert.equal(CustomerApiLink.OperationOfPublicPath('/internal/customer/v1/leave-hive'), undefined)
+        assert.equal(CustomerApiLink.PublicPathOf(CustomerOperation.SuggestRelayedLabel), '/api/customer/v1/suggest-relayed-label')
     })
 })

@@ -3,8 +3,8 @@ import { CustomerApiLink, CustomerOperation } from '../customer-api-link.js'
 import { CustomerApiError, CustomerErrorCode, CustomerErrorCodes } from '../errors/customer-api-error.js'
 import { TenantList, TenantView } from '../dto/tenant.js'
 import type { CreateTenantRequest, ListTenantsRequest } from '../dto/tenant.js'
-import { EnrolmentStart, EnvironmentRequest, HiveList, HiveView } from '../dto/hive.js'
-import type { ListHivesRequest, LeaveHiveRequest, RequestEnvironmentRequest, StartEnrolmentRequest } from '../dto/hive.js'
+import { EnrolmentStart, EnvironmentRequest, HiveList, HiveView, SuggestedRelayedLabel } from '../dto/hive.js'
+import type { ListHivesRequest, LeaveHiveRequest, RequestEnvironmentRequest, StartEnrolmentRequest, SuggestRelayedLabelRequest } from '../dto/hive.js'
 import { DomainVerification } from '../dto/domain.js'
 import type { DomainVerificationRequest } from '../dto/domain.js'
 
@@ -66,6 +66,11 @@ export class CustomerApiClient
     public RequestEnvironment(customerToken: string, request: RequestEnvironmentRequest): Promise<EnvironmentRequest>
     {
         return this.Call(CustomerOperation.RequestEnvironment, customerToken, request.ToJson(), body => EnvironmentRequest.Parse(body))
+    }
+
+    public SuggestRelayedLabel(customerToken: string, request: SuggestRelayedLabelRequest): Promise<SuggestedRelayedLabel>
+    {
+        return this.Call(CustomerOperation.SuggestRelayedLabel, customerToken, request.ToJson(), body => SuggestedRelayedLabel.Parse(body))
     }
 
     private async Call<T>(operation: CustomerOperation, customerToken: string, body: unknown, parse: (body: unknown) => T): Promise<T>
