@@ -162,6 +162,29 @@ describe('RouteCatalogue', () =>
         assert.equal(resolved.ActionId, 'platform.tenant.b')
     })
 
+    test('Resolve skips a throwing variant and continues to a later applying variant', () =>
+    {
+        const route = Fixture.Table(Fixture.Route({
+            ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.None,
+            Variants: [
+                Fixture.Variant('platform.tenant.a', AutomationCeiling.Supervised, () => { throw new Error('boom') }),
+                Fixture.Variant('platform.tenant.b', AutomationCeiling.Autonomous, () => true),
+            ],
+        })).All()[0]
+        const resolved = RouteCatalogue.Resolve(route, { Params: new Map(), Body: { mode: 'a' } })
+        assert.deepEqual(resolved, { ActionId: 'platform.tenant.b', Ceiling: AutomationCeiling.Autonomous })
+    })
+
+    test('Resolve falls back when Body is undefined and the variants guard for it', () =>
+    {
+        const route = Fixture.Table(Fixture.Route({
+            ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.None,
+            Variants: [Fixture.Variant('platform.tenant.a', AutomationCeiling.Supervised, probe => probe.Body?.mode === 'a')],
+        })).All()[0]
+        const resolved = RouteCatalogue.Resolve(route, { Params: new Map(), Body: undefined })
+        assert.deepEqual(resolved, { ActionId: 'platform.tenant.update', Ceiling: AutomationCeiling.None })
+    })
+
     test('Resolve falls back when none applies, when Body is undefined, and when Applies throws', () =>
     {
         const route = Fixture.Table(Fixture.Route({

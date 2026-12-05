@@ -25,5 +25,8 @@ describe('AutomationLevels', () =>
         assert.equal(AutomationLevels.Parse('x'), undefined)
         assert.equal(AutomationLevels.Parse(2), undefined)
         assert.equal(AutomationLevels.Parse(undefined), undefined)
+        assert.equal(AutomationLevels.Parse(null), undefined)
+        assert.equal(AutomationLevels.Parse({}), undefined)
+        assert.equal(AutomationLevels.Parse('None'), undefined)
     })
 })
