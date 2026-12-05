@@ -18,7 +18,7 @@ export class JsonApi
     private static readonly ParameterSeparator = ';'
     private static readonly EmptyLength = '0'
     private static readonly DigitsPattern = /^\d+$/
-    private static readonly Utf8 = 'utf8'
+    public static readonly Utf8 = 'utf8'
     private static readonly DataEvent = 'data'
     private static readonly EndEvent = 'end'
     private static readonly ErrorEvent = 'error'
@@ -28,7 +28,12 @@ export class JsonApi
      *  malformed: rejects with BadRequestProblem. */
     public static async ReadJson(req: IncomingMessage, maxBytes: number): Promise<unknown>
     {
-        const raw = await JsonApi.ReadText(req, maxBytes)
+        return JsonApi.ParseJson(await JsonApi.ReadText(req, maxBytes))
+    }
+
+    /** Parses JSON text: undefined when empty, BadRequestProblem when malformed. */
+    public static ParseJson(raw: string): unknown
+    {
         if (raw.length === 0)
         {
             return undefined
@@ -46,16 +51,27 @@ export class JsonApi
     /** ReadJson that also requires a JSON object (not an array, null or a scalar). */
     public static async ReadJsonObject(req: IncomingMessage, maxBytes: number): Promise<Record<string, unknown>>
     {
-        const body = await JsonApi.ReadJson(req, maxBytes)
-        if (body === null || typeof body !== 'object' || Array.isArray(body))
+        return JsonApi.AsObject(await JsonApi.ReadJson(req, maxBytes))
+    }
+
+    /** The value as a JSON object; BadRequestProblem for an array, null, a scalar or undefined. */
+    public static AsObject(value: unknown): Record<string, unknown>
+    {
+        if (value === null || typeof value !== 'object' || Array.isArray(value))
         {
             throw new BadRequestProblem(BadRequestProblem.ObjectRequiredMessage)
         }
-        return body as Record<string, unknown>
+        return value as Record<string, unknown>
     }
 
     /** The body as text, collected up to `maxBytes`; past it the rest is read and discarded, then the read rejects. */
-    public static ReadText(req: IncomingMessage, maxBytes: number): Promise<string>
+    public static async ReadText(req: IncomingMessage, maxBytes: number): Promise<string>
+    {
+        return (await JsonApi.ReadBytes(req, maxBytes)).toString(JsonApi.Utf8)
+    }
+
+    /** The body as raw bytes, collected up to `maxBytes`; past it the rest is read and discarded, then the read rejects. */
+    public static ReadBytes(req: IncomingMessage, maxBytes: number): Promise<Buffer>
     {
         return new Promise((resolve, reject) =>
         {
@@ -84,7 +100,7 @@ export class JsonApi
                     reject(new BodyTooLargeError())
                     return
                 }
-                resolve(Buffer.concat(chunks).toString(JsonApi.Utf8))
+                resolve(Buffer.concat(chunks))
             })
             req.on(JsonApi.ErrorEvent, reject)
         })
@@ -127,7 +143,13 @@ export class JsonApi
     /** Reads a form body (at most maxBytes; BodyTooLargeError beyond) as its decoded parameters. */
     public static async ReadForm(req: IncomingMessage, maxBytes: number): Promise<URLSearchParams>
     {
-        return new URLSearchParams(await JsonApi.ReadText(req, maxBytes))
+        return JsonApi.ParseForm(await JsonApi.ReadText(req, maxBytes))
+    }
+
+    /** Decodes form-urlencoded text into its parameters. */
+    public static ParseForm(raw: string): URLSearchParams
+    {
+        return new URLSearchParams(raw)
     }
 
     private static MediaTypeOf(req: IncomingMessage): string

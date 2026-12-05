@@ -9,6 +9,7 @@ export class RequestContext
 {
     private static readonly StatusUnauthorized = 401
     private static readonly UnauthenticatedMessage = 'Not signed in'
+    private static readonly NoteSeparator = '; '
     private static readonly MissingParamMessage = 'Missing route parameter: '
 
     private auditNote: string | undefined
@@ -21,7 +22,8 @@ export class RequestContext
         public readonly Query: URLSearchParams,
         public readonly Session: SessionRecord | null,
         public readonly ClientAddress: string,
-        public readonly BodyLimit: number)
+        public readonly BodyLimit: number,
+        public readonly Body?: Buffer)
     {
     }
 
@@ -33,7 +35,7 @@ export class RequestContext
 
     public NoteAudit(note: string): void
     {
-        this.auditNote = note
+        this.auditNote = this.auditNote === undefined ? note : this.auditNote + RequestContext.NoteSeparator + note
     }
 
     /** A declared route parameter (the pattern guarantees it is present and non-empty). */
@@ -57,19 +59,31 @@ export class RequestContext
         return this.Session
     }
 
-    public ReadJson(): Promise<unknown>
+    public async ReadJson(): Promise<unknown>
     {
+        if (this.Body !== undefined)
+        {
+            return JsonApi.ParseJson(this.Body.toString(JsonApi.Utf8))
+        }
         return JsonApi.ReadJson(this.Request, this.BodyLimit)
     }
 
-    public ReadJsonObject(): Promise<Record<string, unknown>>
+    public async ReadJsonObject(): Promise<Record<string, unknown>>
     {
+        if (this.Body !== undefined)
+        {
+            return JsonApi.AsObject(JsonApi.ParseJson(this.Body.toString(JsonApi.Utf8)))
+        }
         return JsonApi.ReadJsonObject(this.Request, this.BodyLimit)
     }
 
     /** The decoded form body of a RouteBody.Form route, within the route's body limit. */
-    public ReadForm(): Promise<URLSearchParams>
+    public async ReadForm(): Promise<URLSearchParams>
     {
+        if (this.Body !== undefined)
+        {
+            return JsonApi.ParseForm(this.Body.toString(JsonApi.Utf8))
+        }
         return JsonApi.ReadForm(this.Request, this.BodyLimit)
     }
 

@@ -38,4 +38,11 @@ describe('AutomationPrincipal', () =>
         assert.deepEqual(marked.Values('app_roles'), ['operator.full'])
         assert.deepEqual(marked.Values('email'), ['a@b.c'])
     })
+
+    test('IdOf returns the client id of an agent: subject and throws for any other subject', () =>
+    {
+        assert.equal(AutomationPrincipal.IdOf(Fixture.Session(SessionClaims.Empty)), 'coordinator')
+        const staff = new SessionRecord('id', 'staff:x', SessionClaims.Empty, new Date(0), new Date(0), new Date(0), new SessionPolicy(60_000))
+        assert.throws(() => AutomationPrincipal.IdOf(staff))
+    })
 })

@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { RequestContext } from '../request-context.js'
-import { HttpProblem } from '../../http/http-problem.js'
+import { Readable } from 'node:stream'
+import { BadRequestProblem, HttpProblem } from '../../http/http-problem.js'
 
 class Fixture
 {
@@ -32,4 +33,40 @@ test('NoteAudit sets the note the audit entry carries; the query and address are
     assert.equal(context.AuditNote, 'kept 2 volumes')
     assert.equal(context.Query.get('a'), '1')
     assert.equal(context.ClientAddress, '10.0.0.1')
+})
+
+class BodyFixture
+{
+    public static Buffered(body: string): RequestContext
+    {
+        return new RequestContext({} as IncomingMessage, {} as ServerResponse, '/api/x', new Map(), new URLSearchParams(), null, '10.0.0.1', 1024, Buffer.from(body))
+    }
+
+    public static Streamed(body: string): RequestContext
+    {
+        return new RequestContext(Readable.from([Buffer.from(body)]) as unknown as IncomingMessage, {} as ServerResponse, '/api/x', new Map(), new URLSearchParams(), null, '10.0.0.1', 1024)
+    }
+}
+
+test('a buffered Body reads the same object the stream path would', async () =>
+{
+    const body = '{"a":1,"b":["x"]}'
+    assert.deepEqual(await BodyFixture.Buffered(body).ReadJsonObject(), await BodyFixture.Streamed(body).ReadJsonObject())
+    assert.deepEqual(await BodyFixture.Buffered(body).ReadJson(), { a: 1, b: ['x'] })
+    assert.equal((await BodyFixture.Buffered('k=v&k2=w').ReadForm()).get('k2'), 'w')
+})
+
+test('a malformed or non-object buffered Body is a BadRequestProblem', async () =>
+{
+    await assert.rejects(BodyFixture.Buffered('{nope').ReadJsonObject(), (err: unknown) => err instanceof BadRequestProblem)
+    await assert.rejects(BodyFixture.Buffered('[1]').ReadJsonObject(), (err: unknown) => err instanceof BadRequestProblem)
+    await assert.rejects(BodyFixture.Buffered('{nope').ReadJson(), (err: unknown) => err instanceof BadRequestProblem)
+})
+
+test('NoteAudit appends: two notes join with a semicolon', () =>
+{
+    const context = Fixture.Context()
+    context.NoteAudit('first')
+    context.NoteAudit('second')
+    assert.equal(context.AuditNote, 'first; second')
 })

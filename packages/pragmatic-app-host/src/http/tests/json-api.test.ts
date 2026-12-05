@@ -105,3 +105,38 @@ test('DeclaredLength reads Content-Length; absent or garbled is undefined', asyn
     assert.deepEqual(seen, [3, undefined])
     await http.Close()
 })
+
+test('ReadBytes returns the exact bytes of the body', async () =>
+{
+    const sent = Buffer.from([0x00, 0xff, 0x61, 0x80, 0x7f])
+    let got: Buffer = Buffer.alloc(0)
+    const http = await TestHttp.Start(async (req, res) =>
+    {
+        got = await JsonApi.ReadBytes(req, 1024)
+        res.end()
+    })
+    await http.Send('/', { Method: 'POST', Body: sent })
+    assert.ok(Buffer.isBuffer(got))
+    assert.deepEqual([...got], [...sent])
+    await http.Close()
+})
+
+test('ReadBytes drains then rejects with BodyTooLargeError over the limit', async () =>
+{
+    let rejected = false
+    const http = await TestHttp.Start(async (req, res) =>
+    {
+        try
+        {
+            await JsonApi.ReadBytes(req, 16)
+        }
+        catch (err)
+        {
+            rejected = err instanceof BodyTooLargeError && req.readableEnded
+        }
+        res.end()
+    })
+    await http.Send('/', { Method: 'POST', Body: Buffer.alloc(1024 * 1024, 0x61) })
+    assert.equal(rejected, true)
+    await http.Close()
+})

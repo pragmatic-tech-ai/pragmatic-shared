@@ -9,6 +9,7 @@ export class AutomationPrincipal
     private static readonly PrincipalClaim = 'pragmatic_principal'
     private static readonly ServiceValue = 'service'
     private static readonly AgentActorPrefix = 'agent:'
+    private static readonly NotServiceMessage = 'Not a service principal session; subject is: '
 
     /** True iff the session exists and its `pragmatic_principal` claim is `service` (an automation session). */
     public static IsService(session: SessionRecord | null): boolean
@@ -26,5 +27,15 @@ export class AutomationPrincipal
     public static ActorFor(clientId: string): string
     {
         return AutomationPrincipal.AgentActorPrefix + clientId
+    }
+
+    /** The client id of a service session (its Subject is `agent:<id>`); throws for any other subject. */
+    public static IdOf(session: SessionRecord): string
+    {
+        if (!session.Subject.startsWith(AutomationPrincipal.AgentActorPrefix))
+        {
+            throw new Error(AutomationPrincipal.NotServiceMessage + session.Subject)
+        }
+        return session.Subject.slice(AutomationPrincipal.AgentActorPrefix.length)
     }
 }
