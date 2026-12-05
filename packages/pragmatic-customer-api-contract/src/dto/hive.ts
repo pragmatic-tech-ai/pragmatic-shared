@@ -52,7 +52,22 @@ export enum ConsoleAddressChoice
 /** The label of a relayed hive's `<label>.hives.pragmatic-tech.ai` host: a single DNS label. */
 export class RelayedLabels
 {
-    public static readonly Pattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+    /** A single DNS label that still leaves room for its `<label>-idp` sign-in name: 1 to 59 characters. */
+    public static readonly Pattern = /^[a-z0-9](?:[a-z0-9-]{0,57}[a-z0-9])?$/
+    public static readonly MaxLength = 59
+    private static readonly SegmentSeparator = '-'
+
+    /** Whether the label's first `-` segment is a word that would read as ours in a host name (the tenant-id reserved words). */
+    public static IsReserved(label: string): boolean
+    {
+        return CustomerIds.ReservedWords.has(label.split(RelayedLabels.SegmentSeparator)[0] ?? label)
+    }
+
+    /** The one label rule: a valid label that is not reserved. */
+    public static Accepts(label: string): boolean
+    {
+        return RelayedLabels.Pattern.test(label) && !RelayedLabels.IsReserved(label)
+    }
 }
 
 export interface StartEnrolmentRequestJson
@@ -74,6 +89,7 @@ export class StartEnrolmentRequest
     private static readonly Members: readonly string[] = Object.values(StartEnrolmentRequest.Field)
     private static readonly Choices: readonly ConsoleAddressChoice[] = Object.values(ConsoleAddressChoice)
     private static readonly RelayedNeedsLabelMessage = 'body: a relayed console address needs a Label'
+    private static readonly BadLabelMessage = 'body: Label is not an accepted hive address'
     private static readonly LabelOnlyRelayedMessage = 'body: a Label belongs to the relayed console address only'
 
     public constructor(
@@ -83,28 +99,27 @@ export class StartEnrolmentRequest
         public readonly ConsoleAddress: ConsoleAddressChoice = ConsoleAddressChoice.OwnDomain,
         public readonly Label: string | null = null)
     {
+        const relayed = ConsoleAddress === ConsoleAddressChoice.RelayedHiveSubdomain
+        if (relayed && (Label === null || !RelayedLabels.Accepts(Label)))
+        {
+            throw new BadRequestProblem(Label === null ? StartEnrolmentRequest.RelayedNeedsLabelMessage : StartEnrolmentRequest.BadLabelMessage)
+        }
+        if (!relayed && Label !== null)
+        {
+            throw new BadRequestProblem(StartEnrolmentRequest.LabelOnlyRelayedMessage)
+        }
     }
 
     public static Parse(value: unknown): StartEnrolmentRequest
     {
         const F = StartEnrolmentRequest.Field
         const fields = JsonFields.Of(value).OnlyKnown(StartEnrolmentRequest.Members)
-        const request = new StartEnrolmentRequest(
+        return new StartEnrolmentRequest(
             CustomerIds.ClientId(fields),
             fields.String(F.TenantId, { Pattern: CustomerIds.TenantIdPattern }),
             fields.Enum(F.Level, HiveLevels.All),
             fields.OptionalEnum(F.ConsoleAddress, StartEnrolmentRequest.Choices, ConsoleAddressChoice.OwnDomain),
             fields.NullableString(F.Label, { Pattern: RelayedLabels.Pattern }))
-        const relayed = request.ConsoleAddress === ConsoleAddressChoice.RelayedHiveSubdomain
-        if (relayed && request.Label === null)
-        {
-            throw new BadRequestProblem(StartEnrolmentRequest.RelayedNeedsLabelMessage)
-        }
-        if (!relayed && request.Label !== null)
-        {
-            throw new BadRequestProblem(StartEnrolmentRequest.LabelOnlyRelayedMessage)
-        }
-        return request
     }
 
     public ToJson(): StartEnrolmentRequestJson

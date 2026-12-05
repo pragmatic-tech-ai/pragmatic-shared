@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { BadRequestProblem } from '@pragmatic-tech-ai/pragmatic-app-host'
 import { EntitlementDecision } from '@pragmatic-tech-ai/pragmatic-entitlements-contract'
 import { CreateTenantRequest, TenantList } from '../dto/tenant.js'
-import { ConsoleAddressChoice, EnrolmentStart, HiveLevel, HiveList, StartEnrolmentRequest, SuggestedRelayedLabel, SuggestRelayedLabelRequest } from '../dto/hive.js'
+import { ConsoleAddressChoice, RelayedLabels, EnrolmentStart, HiveLevel, HiveList, StartEnrolmentRequest, SuggestedRelayedLabel, SuggestRelayedLabelRequest } from '../dto/hive.js'
 import { DomainVerification, DomainVerificationRequest, EmailDomain } from '../dto/domain.js'
 import { CustomerApiError, CustomerErrorCode, CustomerErrorCodes, NotEntitledReason } from '../errors/customer-api-error.js'
 import { CustomerApiLink, CustomerOperation } from '../customer-api-link.js'
@@ -50,6 +50,32 @@ describe('customer API DTOs', () =>
         assert.throws(() => StartEnrolmentRequest.Parse({ ...base, ConsoleAddress: 'relayed-hive-subdomain', Label: 'Not A Label' }), BadRequestProblem)
         assert.throws(() => StartEnrolmentRequest.Parse({ ...base, ConsoleAddress: 'nowhere', Label: 'acme-7x2' }), BadRequestProblem)
         assert.throws(() => StartEnrolmentRequest.Parse({ ...base, Label: 'acme-7x2' }), BadRequestProblem)
+    })
+
+    it('has one label rule: 1 to 59 characters (room for -idp), a single DNS label, no reserved first word', () =>
+    {
+        const base = { ClientId: 'acme', TenantId: 'acme-main', Level: 'enrolled', ConsoleAddress: 'relayed-hive-subdomain' }
+        assert.equal(RelayedLabels.Accepts('a'.repeat(59)), true)
+        assert.equal(RelayedLabels.Accepts('a'.repeat(60)), false)
+        assert.equal(RelayedLabels.Accepts('acme-main'), true)
+        for (const reserved of ['login', 'admin-x', 'support', 'status-page'])
+        {
+            assert.equal(RelayedLabels.Accepts(reserved), false, reserved)
+            assert.throws(() => StartEnrolmentRequest.Parse({ ...base, Label: reserved }), BadRequestProblem)
+        }
+        assert.doesNotThrow(() => StartEnrolmentRequest.Parse({ ...base, Label: 'a'.repeat(59) }))
+        assert.throws(() => StartEnrolmentRequest.Parse({ ...base, Label: 'a'.repeat(60) }), BadRequestProblem)
+        assert.throws(() => SuggestedRelayedLabel.Parse({ Label: 'a'.repeat(60) }), BadRequestProblem)
+        assert.doesNotThrow(() => StartEnrolmentRequest.Parse({ ...base, Label: 'support2' }), 'only the first segment is the word')
+    })
+
+    it('cannot be built in-process as a relayed request without an accepted label, or an own-domain one with a label', () =>
+    {
+        assert.throws(() => new StartEnrolmentRequest('acme', 'acme-main', HiveLevel.Enrolled, ConsoleAddressChoice.RelayedHiveSubdomain), BadRequestProblem)
+        assert.throws(() => new StartEnrolmentRequest('acme', 'acme-main', HiveLevel.Enrolled, ConsoleAddressChoice.RelayedHiveSubdomain, null), BadRequestProblem)
+        assert.throws(() => new StartEnrolmentRequest('acme', 'acme-main', HiveLevel.Enrolled, ConsoleAddressChoice.RelayedHiveSubdomain, 'login'), BadRequestProblem)
+        assert.throws(() => new StartEnrolmentRequest('acme', 'acme-main', HiveLevel.Enrolled, ConsoleAddressChoice.OwnDomain, 'acme-7x2'), BadRequestProblem)
+        assert.equal(new StartEnrolmentRequest('acme', 'acme-main', HiveLevel.Enrolled, ConsoleAddressChoice.RelayedHiveSubdomain, 'acme-7x2').Label, 'acme-7x2')
     })
 
     it('holds an enrolment start to the shape of its level', () =>

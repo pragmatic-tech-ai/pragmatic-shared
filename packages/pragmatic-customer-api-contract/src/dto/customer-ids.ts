@@ -8,6 +8,10 @@ export class CustomerIds
      *  letter. */
     public static readonly TenantIdPattern = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/
     public static readonly HiveIdPattern = ClientKinds.IdPattern
+    /** Words a tenant id (and the first segment of a relayed hive label) may not be: names of the platform's own services and
+     *  hosts, and words that would read as ours in a host name. */
+    public static readonly ReservedWords: ReadonlySet<string> = new Set(['admin', 'agent', 'api', 'auth', 'cabinet', 'console', 'docs', 'help', 'hooks', 'idp',
+        'ledger', 'login', 'mail', 'mesh', 'platform', 'pragmatic', 'root', 'staff', 'status', 'support', 'system', 'test', 'www'])
     public static readonly ClientIdField = 'ClientId'
     public static readonly TenantIdField = 'TenantId'
     public static readonly HiveIdField = 'HiveId'
