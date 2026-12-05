@@ -120,6 +120,15 @@ describe('AutomationGate', () =>
         Check.Refuse(await f.Gate.Decide(Fixture.Input(Fixture.VariantRoute(), '{nope')), GateRefuseReason.Ceiling, Fixture.Fallback)
     })
 
+    for (const body of ['[]', 'null', '1', '"sup"'])
+    {
+        test('non-object body ' + body + ' is not a probe body: refuses ceiling under the fallback id', async () =>
+        {
+            const f = new Fixture()
+            Check.Refuse(await f.Gate.Decide(Fixture.Input(Fixture.VariantRoute(), body)), GateRefuseReason.Ceiling, Fixture.Fallback)
+        })
+    }
+
     test('a * setting lowers an Autonomous action to Supervised, which queues', async () =>
     {
         const f = new Fixture()
