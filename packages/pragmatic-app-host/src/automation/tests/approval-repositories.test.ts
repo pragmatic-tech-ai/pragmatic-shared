@@ -96,6 +96,41 @@ class ApprovalRepoFixture
             assert.equal([a, b].filter(Boolean).length, 1)
         })
 
+        test(`${label}: two concurrent Resolve calls yield exactly one true`, async () =>
+        {
+            const repository = await open()
+            await repository.Create(F.Pending('a', -F.Minute, F.Minute), F.Now)
+            const [a, b] = await Promise.all([
+                repository.Resolve('a', ApprovalStatus.Approved, 'op1', undefined, F.At(F.Minute), F.Now),
+                repository.Resolve('a', ApprovalStatus.Refused, 'op2', undefined, undefined, F.Now),
+            ])
+            assert.equal([a, b].filter(Boolean).length, 1)
+        })
+
+        test(`${label}: a pending approval is expired AT its ExpiresAt instant and cannot be resolved`, async () =>
+        {
+            const repository = await open()
+            await repository.Create(F.Pending('a', -F.Minute, 0), F.Now)
+            assert.equal((await repository.Get('a'))?.StatusAt(F.Now), ApprovalStatus.Expired)
+            assert.equal(await repository.FindPending('p', 'd1', F.Now), undefined)
+            assert.equal(await repository.Resolve('a', ApprovalStatus.Approved, 'op', undefined, F.At(F.Minute), F.Now), false)
+        })
+
+        test(`${label}: an approved ticket is expired AT its TicketExpiresAt instant and cannot be consumed`, async () =>
+        {
+            const repository = await open()
+            await F.Approved(repository, 'a', 0)
+            assert.equal((await repository.Get('a'))?.StatusAt(F.Now), ApprovalStatus.Expired)
+            assert.equal(await repository.Consume('a', F.Now), false)
+        })
+
+        test(`${label}: a second Create with the same id is rejected`, async () =>
+        {
+            const repository = await open()
+            await repository.Create(F.Pending('a', -F.Minute, F.Minute), F.Now)
+            await assert.rejects(repository.Create(F.Pending('a', 0, F.Minute), F.Now))
+        })
+
         test(`${label}: List filters on the derived status, newest first, limited`, async () =>
         {
             const repository = await open()

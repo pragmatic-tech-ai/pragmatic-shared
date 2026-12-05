@@ -18,15 +18,18 @@ export interface IApprovalRepository
 
 export class InMemoryApprovalRepository implements IApprovalRepository
 {
-    private static readonly PruneDays = 90
-    private static readonly DayMs = 86_400_000
+    private static readonly DuplicateIdMessage = 'Duplicate approval id: '
 
     private readonly rows = new Map<string, Approval>()
 
     public Create(approval: Approval, now: Date): Promise<void>
     {
+        if (this.rows.has(approval.Id))
+        {
+            return Promise.reject(new Error(InMemoryApprovalRepository.DuplicateIdMessage + approval.Id))
+        }
         this.rows.set(approval.Id, approval)
-        const cutoff = now.getTime() - InMemoryApprovalRepository.PruneDays * InMemoryApprovalRepository.DayMs
+        const cutoff = Approval.PruneCutoff(now).getTime()
         for (const [id, row] of this.rows)
         {
             if (row.SubmittedAt.getTime() < cutoff)

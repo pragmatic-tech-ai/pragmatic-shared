@@ -26,6 +26,9 @@ export class Approval
     private static readonly KeyReason = 'reason'
     private static readonly KeyTicketExpiresAt = 'ticketExpiresAt'
 
+    private static readonly PruneDays = 90
+    private static readonly DayMs = 86_400_000
+
     public constructor(
         public readonly Id: string,
         public readonly Principal: string,
@@ -45,13 +48,20 @@ export class Approval
     {
     }
 
+    /** Rows submitted before this instant are pruned; the single home of the retention window. */
+    public static PruneCutoff(now: Date): Date
+    {
+        return new Date(now.getTime() - Approval.PruneDays * Approval.DayMs)
+    }
+
+    /** Expired AT the boundary instant, matching the SQL conditionals (expires_at > now) so backends agree and fail closed. */
     public StatusAt(now: Date): ApprovalStatus
     {
-        if (this.Stored === ApprovalStatus.Pending && now.getTime() > this.ExpiresAt.getTime())
+        if (this.Stored === ApprovalStatus.Pending && now.getTime() >= this.ExpiresAt.getTime())
         {
             return ApprovalStatus.Expired
         }
-        if (this.Stored === ApprovalStatus.Approved && this.TicketExpiresAt !== undefined && now.getTime() > this.TicketExpiresAt.getTime())
+        if (this.Stored === ApprovalStatus.Approved && this.TicketExpiresAt !== undefined && now.getTime() >= this.TicketExpiresAt.getTime())
         {
             return ApprovalStatus.Expired
         }

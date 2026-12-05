@@ -19,27 +19,26 @@ class ApprovalFixture
     }
 }
 
-const F = ApprovalFixture
 
 test('RequestDigest: query order does not matter', () =>
 {
-    assert.equal(F.Digest('POST', '/a', 'a=1&b=2&a=0', 'x'), F.Digest('POST', '/a', 'b=2&a=0&a=1', 'x'))
+    assert.equal(ApprovalFixture.Digest('POST', '/a', 'a=1&b=2&a=0', 'x'), ApprovalFixture.Digest('POST', '/a', 'b=2&a=0&a=1', 'x'))
 })
 
 test('RequestDigest: method case does not matter', () =>
 {
-    assert.equal(F.Digest('post', '/a', '', 'x'), F.Digest('POST', '/a', '', 'x'))
+    assert.equal(ApprovalFixture.Digest('post', '/a', '', 'x'), ApprovalFixture.Digest('POST', '/a', '', 'x'))
 })
 
 test('RequestDigest: any change to body, path, method or query changes it', () =>
 {
-    const base = F.Digest('POST', '/a', 'a=1', 'x')
+    const base = ApprovalFixture.Digest('POST', '/a', 'a=1', 'x')
     assert.match(base, /^[0-9a-f]{64}$/)
-    assert.notEqual(base, F.Digest('POST', '/a', 'a=1', 'y'))
-    assert.notEqual(base, F.Digest('POST', '/b', 'a=1', 'x'))
-    assert.notEqual(base, F.Digest('PUT', '/a', 'a=1', 'x'))
-    assert.notEqual(base, F.Digest('POST', '/a', 'a=2', 'x'))
-    assert.notEqual(base, F.Digest('POST', '/a', 'a=1&b=1', 'x'))
+    assert.notEqual(base, ApprovalFixture.Digest('POST', '/a', 'a=1', 'y'))
+    assert.notEqual(base, ApprovalFixture.Digest('POST', '/b', 'a=1', 'x'))
+    assert.notEqual(base, ApprovalFixture.Digest('PUT', '/a', 'a=1', 'x'))
+    assert.notEqual(base, ApprovalFixture.Digest('POST', '/a', 'a=2', 'x'))
+    assert.notEqual(base, ApprovalFixture.Digest('POST', '/a', 'a=1&b=1', 'x'))
 })
 
 test('ApprovalPreview: redacts each sensitive key and keeps the rest', () =>
@@ -73,24 +72,24 @@ test('ApprovalIds: unique base64url ids', () =>
 
 test('Approval.StatusAt: every transition', () =>
 {
-    assert.equal(F.Make(ApprovalStatus.Pending, F.Future, undefined).StatusAt(F.Now), ApprovalStatus.Pending)
-    assert.equal(F.Make(ApprovalStatus.Pending, F.Past, undefined).StatusAt(F.Now), ApprovalStatus.Expired)
-    assert.equal(F.Make(ApprovalStatus.Approved, F.Past, F.Future).StatusAt(F.Now), ApprovalStatus.Approved)
-    assert.equal(F.Make(ApprovalStatus.Approved, F.Past, F.Past).StatusAt(F.Now), ApprovalStatus.Expired)
-    assert.equal(F.Make(ApprovalStatus.Refused, F.Past, undefined).StatusAt(F.Now), ApprovalStatus.Refused)
-    assert.equal(F.Make(ApprovalStatus.Used, F.Past, F.Past).StatusAt(F.Now), ApprovalStatus.Used)
+    assert.equal(ApprovalFixture.Make(ApprovalStatus.Pending, ApprovalFixture.Future, undefined).StatusAt(ApprovalFixture.Now), ApprovalStatus.Pending)
+    assert.equal(ApprovalFixture.Make(ApprovalStatus.Pending, ApprovalFixture.Past, undefined).StatusAt(ApprovalFixture.Now), ApprovalStatus.Expired)
+    assert.equal(ApprovalFixture.Make(ApprovalStatus.Approved, ApprovalFixture.Past, ApprovalFixture.Future).StatusAt(ApprovalFixture.Now), ApprovalStatus.Approved)
+    assert.equal(ApprovalFixture.Make(ApprovalStatus.Approved, ApprovalFixture.Past, ApprovalFixture.Past).StatusAt(ApprovalFixture.Now), ApprovalStatus.Expired)
+    assert.equal(ApprovalFixture.Make(ApprovalStatus.Refused, ApprovalFixture.Past, undefined).StatusAt(ApprovalFixture.Now), ApprovalStatus.Refused)
+    assert.equal(ApprovalFixture.Make(ApprovalStatus.Used, ApprovalFixture.Past, ApprovalFixture.Past).StatusAt(ApprovalFixture.Now), ApprovalStatus.Used)
 })
 
 test('Approval.ToView: never includes the digest, ISO dates, optional fields only when present', () =>
 {
     const digest = 'SECRETDIGEST'
-    const bare = F.Make(ApprovalStatus.Pending, F.Future, undefined, digest).ToView(F.Now)
-    assert.deepEqual(bare, { id: 'id1', status: 'pending', action: 'act', method: 'POST', path: '/api/x', preview: '{}', submittedAt: F.Past.toISOString(), expiresAt: F.Future.toISOString() })
-    const full = new Approval('id1', 'p', 'act', 'POST', '/api/x', digest, '{}', F.Past, F.Future, ApprovalStatus.Approved, 'op', F.Now, 'ok', F.Future).ToView(F.Now)
+    const bare = ApprovalFixture.Make(ApprovalStatus.Pending, ApprovalFixture.Future, undefined, digest).ToView(ApprovalFixture.Now)
+    assert.deepEqual(bare, { id: 'id1', status: 'pending', action: 'act', method: 'POST', path: '/api/x', preview: '{}', submittedAt: ApprovalFixture.Past.toISOString(), expiresAt: ApprovalFixture.Future.toISOString() })
+    const full = new Approval('id1', 'p', 'act', 'POST', '/api/x', digest, '{}', ApprovalFixture.Past, ApprovalFixture.Future, ApprovalStatus.Approved, 'op', ApprovalFixture.Now, 'ok', ApprovalFixture.Future).ToView(ApprovalFixture.Now)
     assert.equal(full.resolvedBy, 'op')
-    assert.equal(full.resolvedAt, F.Now.toISOString())
+    assert.equal(full.resolvedAt, ApprovalFixture.Now.toISOString())
     assert.equal(full.reason, 'ok')
-    assert.equal(full.ticketExpiresAt, F.Future.toISOString())
+    assert.equal(full.ticketExpiresAt, ApprovalFixture.Future.toISOString())
     for (const view of [bare, full])
     {
         assert.ok(!JSON.stringify(view).includes(digest))

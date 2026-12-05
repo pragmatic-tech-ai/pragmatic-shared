@@ -27,8 +27,6 @@ export class SqlApprovalMigrations extends SqlMigrationModule
  */
 export class SqlApprovalRepository implements IApprovalRepository
 {
-    private static readonly PruneDays = 90
-    private static readonly DayMs = 86_400_000
     private static readonly Columns = 'id, principal, action_id, method, path, digest, preview, submitted_at, expires_at, stored, resolved_by, resolved_at, reason, ticket_expires_at'
     private static readonly InsertSql = 'INSERT INTO app_host_approvals (id, principal, action_id, method, path, digest, preview, submitted_at, expires_at, stored, resolved_by, resolved_at, reason, ticket_expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)'
     private static readonly PruneSql = 'DELETE FROM app_host_approvals WHERE submitted_at < $1'
@@ -55,7 +53,7 @@ export class SqlApprovalRepository implements IApprovalRepository
             approval.SubmittedAt, approval.ExpiresAt, approval.Stored,
             approval.ResolvedBy ?? null, approval.ResolvedAt ?? null, approval.Reason ?? null, approval.TicketExpiresAt ?? null,
         ])
-        const cutoff = new Date(now.getTime() - SqlApprovalRepository.PruneDays * SqlApprovalRepository.DayMs)
+        const cutoff = Approval.PruneCutoff(now)
         await this.session.Execute(SqlApprovalRepository.PruneSql, [cutoff])
     }
 
