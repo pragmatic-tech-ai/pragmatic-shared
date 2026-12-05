@@ -138,7 +138,15 @@ export class AutomationGate
             return { Kind: GateDecisionKind.Queued, Approval: approval, Existing: false }
         }
 
-        const approval = await this.Approvals.Get(input.ApprovalId)
+        return this.Redeem(input, input.ApprovalId, actionId, digest, now)
+    }
+
+    /** Redeems a presented approval against the request that bears it: it must exist, be this principal's, match the
+     *  request digest, be Approved (not pending, used or expired), and still spend its single-use ticket. Any failure
+     *  is a conflict; success runs the action once, carrying who approved it into the audit note. */
+    private async Redeem(input: GateInput, approvalId: string, actionId: string, digest: string, now: Date): Promise<GateDecision>
+    {
+        const approval = await this.Approvals.Get(approvalId)
         if (approval === undefined)
         {
             return AutomationGate.Conflict(GateConflictReason.NotFound)
@@ -164,7 +172,7 @@ export class AutomationGate
         {
             return AutomationGate.Conflict(GateConflictReason.NotApproved)
         }
-        if (!await this.Approvals.Consume(input.ApprovalId, now))
+        if (!await this.Approvals.Consume(approvalId, now))
         {
             return AutomationGate.Conflict(GateConflictReason.Used)
         }
