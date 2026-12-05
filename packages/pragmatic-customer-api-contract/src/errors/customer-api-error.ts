@@ -14,6 +14,8 @@ export enum CustomerErrorCode
     UnknownHive = 'unknown-hive',
     TenantTaken = 'tenant-taken',
     DomainTaken = 'domain-taken',
+    /** The relayed hive label (or its sign-in name) is held by another hive or placement. */
+    LabelTaken = 'label-taken',
     /** The hive is not managed by intents (Standalone, Hosted, a hive the platform installed by push, or one that left). */
     HiveTakesNoIntents = 'hive-takes-no-intents',
     Unavailable = 'unavailable',
@@ -47,6 +49,7 @@ export class CustomerErrorCodes
         [CustomerErrorCode.UnknownHive, [404, 'No such hive']],
         [CustomerErrorCode.TenantTaken, [409, 'That tenant id is taken']],
         [CustomerErrorCode.DomainTaken, [409, 'That domain is verified by another tenant']],
+        [CustomerErrorCode.LabelTaken, [409, 'That hive address is taken']],
         [CustomerErrorCode.HiveTakesNoIntents, [409, 'This hive does not take requests from the platform']],
         [CustomerErrorCode.Unavailable, [503, 'The platform is unavailable']],
         [CustomerErrorCode.NotFound, [404, 'No such operation']],
