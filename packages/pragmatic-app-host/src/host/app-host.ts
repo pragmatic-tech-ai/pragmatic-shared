@@ -21,6 +21,9 @@ import { AuthorizationOutcome, ClaimsAuthorizer } from '../authz/claims-authoriz
 import { AutomationPrincipal } from '../automation/automation-principal.js'
 import { AutomationCeiling } from '../automation/automation-ceiling.js'
 import { RouteCatalogue } from '../automation/route-catalogue.js'
+import { GateDecisionKind } from '../automation/automation-gate.js'
+import type { AutomationGate, GateDecision } from '../automation/automation-gate.js'
+import { ApprovalStatus } from '../automation/approval.js'
 import { AuditEntry } from '../audit/audit-entry.js'
 import type { AuditTrail } from '../audit/audit-trail.js'
 import type { SessionGate } from '../session/session-gate.js'
@@ -51,6 +54,9 @@ export interface AppHostModules
     ApiLimiter?: RateLimiter
     /** Authenticates Session socket upgrades (a single-use ticket in the subprotocol). */
     Tickets?: WsTicketStore
+    /** The automation permission gate: with it a service principal's governed mutation is decided (run, refuse, queue
+     *  for approval, or redeem an approval) instead of hitting the plain ceiling wall. */
+    Automation?: AutomationGate
 }
 
 /**
@@ -76,6 +82,16 @@ export class AppHost
     private static readonly AutomationForbiddenError = 'automation_forbidden'
     private static readonly AutomationActionField = 'action'
     private static readonly AutomationCeilingField = 'ceiling'
+    private static readonly ReasonField = 'reason'
+    private static readonly ApprovalField = 'approval'
+    private static readonly IdField = 'id'
+    private static readonly StatusField = 'status'
+    private static readonly ExpiresAtField = 'expiresAt'
+    private static readonly ApprovalConflictError = 'approval_conflict'
+    private static readonly ApprovalHeader = 'pragmatic-approval'
+    private static readonly NoteApproval = 'approval '
+    private static readonly NoteQueued = ' queued'
+    private static readonly NoteSeparator = ': '
     private static readonly TooManyRequestsMessage = 'Too many requests'
     private static readonly NotListeningMessage = 'AppHost is not listening'
     private static readonly TextPlainType = 'text/plain; charset=utf-8'
@@ -91,7 +107,9 @@ export class AppHost
     private static readonly StatusNoContent = 204
     private static readonly StatusBadRequest = 400
     private static readonly StatusUnauthorized = 401
+    private static readonly StatusAccepted = 202
     private static readonly StatusForbidden = 403
+    private static readonly StatusConflict = 409
     private static readonly StatusNotFound = 404
     private static readonly StatusMethodNotAllowed = 405
     private static readonly StatusTooLarge = 413
@@ -267,7 +285,8 @@ export class AppHost
             // Autonomous. None, Supervised, and any un-ceilinged catalogued mutation refuse-and-point (fail-closed), so
             // automation never reaches an ungoverned mutating route. The wall governs automation only; a human session
             // is unaffected (IsService false), still authorized by roles exactly as above.
-            if (AutomationPrincipal.IsService(session) && RouteCatalogue.Governs(route) && route.Ceiling !== AutomationCeiling.Autonomous)
+            const service = AutomationPrincipal.IsService(session) && RouteCatalogue.Governs(route)
+            if (service && this.modules.Automation === undefined && route.Ceiling !== AutomationCeiling.Autonomous)
             {
                 this.RefuseAutomation(req, res, route)
                 if (mutating)
@@ -283,7 +302,26 @@ export class AppHost
                 this.Refuse(req, res, AppHost.StatusTooLarge, BodyTooLargeError.DefaultMessage)
                 return
             }
-            const context = new RequestContext(req, res, path, match.Params, url.searchParams, session, address, bodyLimit)
+            let bufferedBody: Buffer | undefined
+            let gateNote: string | undefined
+            if (service && this.modules.Automation !== undefined)
+            {
+                // Over the limit ReadBytes throws BodyTooLargeError (caught below: 413), before any approval is created.
+                bufferedBody = await JsonApi.ReadBytes(req, bodyLimit)
+                const approvalId = AppHost.HeaderValue(req, AppHost.ApprovalHeader)
+                const decision = await this.modules.Automation.Decide({ Route: route, Params: match.Params, Method: method, Path: path, Query: url.searchParams, Body: bufferedBody, Principal: AutomationPrincipal.IdOf(session!), ApprovalId: approvalId })
+                if (decision.Kind !== GateDecisionKind.Run)
+                {
+                    await this.WriteDecision(res, decision, this.ActorOf(session), method, path, approvalId)
+                    return
+                }
+                gateNote = decision.Note
+            }
+            const context = new RequestContext(req, res, path, match.Params, url.searchParams, session, address, bodyLimit, bufferedBody)
+            if (gateNote !== undefined)
+            {
+                context.NoteAudit(gateNote)
+            }
             if (this.IsAudited(route, session))
             {
                 audited = { Actor: this.ActorOf(session), Method: method, Path: path, Context: context }
@@ -370,6 +408,43 @@ export class AppHost
     {
         JsonApi.Drain(req)
         JsonApi.WriteJson(res, AppHost.StatusForbidden, { [AppHost.ErrorField]: AppHost.AutomationForbiddenError, [AppHost.AutomationActionField]: route.ActionId, [AppHost.AutomationCeilingField]: route.Ceiling })
+    }
+
+    /** Writes (and audits, inline: governed routes are mutations) a gate decision that is not a run. */
+    private async WriteDecision(res: ServerResponse, decision: GateDecision, actor: string, method: string, path: string, approvalId: string | undefined): Promise<void>
+    {
+        if (decision.Kind === GateDecisionKind.Refuse)
+        {
+            JsonApi.WriteJson(res, AppHost.StatusForbidden, { [AppHost.ErrorField]: AppHost.AutomationForbiddenError, [AppHost.AutomationActionField]: decision.ActionId, [AppHost.AutomationCeilingField]: decision.Ceiling, [AppHost.ReasonField]: decision.Reason })
+            await this.Record(actor, method, path, AppHost.StatusForbidden, undefined)
+        }
+        else if (decision.Kind === GateDecisionKind.Queued)
+        {
+            const approval = decision.Approval
+            JsonApi.WriteJson(res, AppHost.StatusAccepted, { [AppHost.ApprovalField]: { [AppHost.IdField]: approval.Id, [AppHost.StatusField]: ApprovalStatus.Pending, [AppHost.AutomationActionField]: approval.ActionId, [AppHost.ExpiresAtField]: approval.ExpiresAt.toISOString() } })
+            await this.Record(actor, method, path, AppHost.StatusAccepted, AppHost.QueuedNote(approval.Id))
+        }
+        else if (decision.Kind === GateDecisionKind.Conflict)
+        {
+            JsonApi.WriteJson(res, AppHost.StatusConflict, { [AppHost.ErrorField]: AppHost.ApprovalConflictError, [AppHost.ReasonField]: decision.Reason })
+            await this.Record(actor, method, path, AppHost.StatusConflict, AppHost.ConflictNote(approvalId, decision.Reason))
+        }
+    }
+
+    private static QueuedNote(id: string): string
+    {
+        return AppHost.NoteApproval + id + AppHost.NoteQueued
+    }
+
+    private static ConflictNote(id: string | undefined, reason: string): string
+    {
+        return AppHost.NoteApproval + id + AppHost.NoteSeparator + reason
+    }
+
+    private static HeaderValue(req: IncomingMessage, name: string): string | undefined
+    {
+        const value = req.headers[name]
+        return typeof value === 'string' ? value : undefined
     }
 
     private WriteTooMany(req: IncomingMessage, res: ServerResponse, retryAfterSeconds: number): void
