@@ -42,6 +42,11 @@ class BodyFixture
         return new RequestContext({} as IncomingMessage, {} as ServerResponse, '/api/x', new Map(), new URLSearchParams(), null, '10.0.0.1', 1024, Buffer.from(body))
     }
 
+    public static Limited(body: Buffer, limit: number): RequestContext
+    {
+        return new RequestContext({} as IncomingMessage, {} as ServerResponse, '/api/x', new Map(), new URLSearchParams(), null, '10.0.0.1', limit, body)
+    }
+
     public static Streamed(body: string): RequestContext
     {
         return new RequestContext(Readable.from([Buffer.from(body)]) as unknown as IncomingMessage, {} as ServerResponse, '/api/x', new Map(), new URLSearchParams(), null, '10.0.0.1', 1024)
@@ -56,11 +61,24 @@ test('a buffered Body reads the same object the stream path would', async () =>
     assert.equal((await BodyFixture.Buffered('k=v&k2=w').ReadForm()).get('k2'), 'w')
 })
 
-test('a malformed or non-object buffered Body is a BadRequestProblem', async () =>
+test('a malformed buffered Body and a non-object one are distinct BadRequestProblems', async () =>
 {
-    await assert.rejects(BodyFixture.Buffered('{nope').ReadJsonObject(), (err: unknown) => err instanceof BadRequestProblem)
-    await assert.rejects(BodyFixture.Buffered('[1]').ReadJsonObject(), (err: unknown) => err instanceof BadRequestProblem)
-    await assert.rejects(BodyFixture.Buffered('{nope').ReadJson(), (err: unknown) => err instanceof BadRequestProblem)
+    await assert.rejects(BodyFixture.Buffered('{nope').ReadJsonObject(), (err: unknown) => err instanceof BadRequestProblem && err.message === BadRequestProblem.InvalidJsonMessage)
+    await assert.rejects(BodyFixture.Buffered('{nope').ReadJson(), (err: unknown) => err instanceof BadRequestProblem && err.message === BadRequestProblem.InvalidJsonMessage)
+    await assert.rejects(BodyFixture.Buffered('[1]').ReadJsonObject(), (err: unknown) => err instanceof BadRequestProblem && err.message === BadRequestProblem.ObjectRequiredMessage)
+})
+
+test('an empty buffered Body is still buffered: ReadJson is undefined and ReadJsonObject is refused', async () =>
+{
+    const empty = BodyFixture.Limited(Buffer.alloc(0), 1024)
+    assert.equal(await empty.ReadJson(), undefined)
+    await assert.rejects(empty.ReadJsonObject(), (err: unknown) => err instanceof BadRequestProblem && err.message === BadRequestProblem.ObjectRequiredMessage)
+})
+
+test('the buffered path does not apply BodyLimit; the gate pre-reads under its own limit', async () =>
+{
+    const context = BodyFixture.Limited(Buffer.from('{"big":"value-longer-than-one-byte"}'), 1)
+    assert.deepEqual(await context.ReadJsonObject(), { big: 'value-longer-than-one-byte' })
 })
 
 test('NoteAudit appends: two notes join with a semicolon', () =>

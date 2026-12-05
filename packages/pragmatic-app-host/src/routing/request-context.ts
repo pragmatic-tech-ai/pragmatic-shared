@@ -10,6 +10,7 @@ export class RequestContext
     private static readonly StatusUnauthorized = 401
     private static readonly UnauthenticatedMessage = 'Not signed in'
     private static readonly NoteSeparator = '; '
+    private static readonly Utf8 = 'utf8'
     private static readonly MissingParamMessage = 'Missing route parameter: '
 
     private auditNote: string | undefined
@@ -25,6 +26,12 @@ export class RequestContext
         public readonly BodyLimit: number,
         public readonly Body?: Buffer)
     {
+    }
+
+    /** The pre-read body as text; only valid when Body is set. */
+    private get BodyText(): string
+    {
+        return this.Body!.toString(RequestContext.Utf8)
     }
 
     /** The note the audit entry of this request carries (what the operation kept or skipped; never secrets). */
@@ -63,18 +70,14 @@ export class RequestContext
     {
         if (this.Body !== undefined)
         {
-            return JsonApi.ParseJson(this.Body.toString(JsonApi.Utf8))
+            return JsonApi.ParseJson(this.BodyText)
         }
         return JsonApi.ReadJson(this.Request, this.BodyLimit)
     }
 
     public async ReadJsonObject(): Promise<Record<string, unknown>>
     {
-        if (this.Body !== undefined)
-        {
-            return JsonApi.AsObject(JsonApi.ParseJson(this.Body.toString(JsonApi.Utf8)))
-        }
-        return JsonApi.ReadJsonObject(this.Request, this.BodyLimit)
+        return JsonApi.AsObject(await this.ReadJson())
     }
 
     /** The decoded form body of a RouteBody.Form route, within the route's body limit. */
@@ -82,7 +85,7 @@ export class RequestContext
     {
         if (this.Body !== undefined)
         {
-            return JsonApi.ParseForm(this.Body.toString(JsonApi.Utf8))
+            return JsonApi.ParseForm(this.BodyText)
         }
         return JsonApi.ReadForm(this.Request, this.BodyLimit)
     }

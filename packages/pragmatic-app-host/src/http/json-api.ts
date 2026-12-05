@@ -18,7 +18,7 @@ export class JsonApi
     private static readonly ParameterSeparator = ';'
     private static readonly EmptyLength = '0'
     private static readonly DigitsPattern = /^\d+$/
-    public static readonly Utf8 = 'utf8'
+    private static readonly Utf8 = 'utf8'
     private static readonly DataEvent = 'data'
     private static readonly EndEvent = 'end'
     private static readonly ErrorEvent = 'error'
