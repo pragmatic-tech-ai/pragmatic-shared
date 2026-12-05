@@ -95,6 +95,7 @@ describe('AppHost automation gate', () =>
         const queuedAudit = (await fixture.AuditRepository.Recent(1))[0]
         assert.equal(queuedAudit?.Actor, 'agent:coordinator')
         assert.equal(queuedAudit?.Status, 202)
+        assert.equal(queuedAudit?.Note, 'approval ' + body.id + ' queued')
 
         const now = clock()
         assert.equal(await gate.Approvals.Resolve(body.id, ApprovalStatus.Approved, 'operator@x', undefined, new Date(now.getTime() + 3_600_000), now), true)
@@ -112,6 +113,10 @@ describe('AppHost automation gate', () =>
         assert.equal(used.Status, 409)
         assert.deepEqual(used.Json(), { error: 'approval_conflict', reason: 'used' })
         assert.deepEqual(calls, ['sup'])
+        const conflictAudit = (await fixture.AuditRepository.Recent(1))[0]
+        assert.equal(conflictAudit?.Actor, 'agent:coordinator')
+        assert.equal(conflictAudit?.Status, 409)
+        assert.equal(conflictAudit?.Note, 'approval ' + body.id + ': used')
     })
 
     it('conflicts with reason digest when the approval header meets a different body', async () =>
@@ -132,6 +137,9 @@ describe('AppHost automation gate', () =>
         assert.equal(answer.Status, 403)
         assert.deepEqual(answer.Json(), { error: 'automation_forbidden', action: 'platform.none.do', ceiling: 'none', reason: 'ceiling' })
         assert.deepEqual(calls, [])
+        const refuseAudit = (await fixture.AuditRepository.Recent(1))[0]
+        assert.equal(refuseAudit?.Actor, 'agent:coordinator')
+        assert.equal(refuseAudit?.Status, 403)
     })
 
     it('leaves a human session untouched: runs the Supervised route and creates no approval', async () =>
@@ -145,6 +153,14 @@ describe('AppHost automation gate', () =>
     it('answers 413 for an oversized service body and creates no approval', async () =>
     {
         const answer = await fixture.Send('/api/small', { Method: 'POST', Cookie: serviceCookie, Json: { pad: 'x'.repeat(200) } })
+        assert.equal(answer.Status, 413)
+        assert.deepEqual(calls, [])
+        assert.equal(await Pending(), 0)
+    })
+
+    it('answers 413 from ReadBytes when no Content-Length is declared, and creates no approval', async () =>
+    {
+        const answer = await fixture.Send('/api/small', { Method: 'POST', Cookie: serviceCookie, Headers: { 'content-type': 'application/json', 'transfer-encoding': 'chunked' }, Body: JSON.stringify({ pad: 'x'.repeat(200) }) })
         assert.equal(answer.Status, 413)
         assert.deepEqual(calls, [])
         assert.equal(await Pending(), 0)
