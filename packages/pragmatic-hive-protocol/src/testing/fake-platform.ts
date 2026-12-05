@@ -19,6 +19,7 @@ import { HiveKeyRotation, HiveKeyRotationAck } from '../intent/hive-key-rotation
 import { Pull, PullBatch } from '../intent/pull.js'
 import { HiveReport } from '../report/hive-report.js'
 import { ServiceAccountKeys } from '../identity/service-account-keys.js'
+import { HiveIngressAddress } from '../hive/hive-ingress-address.js'
 import { TunnelHello } from '../tunnel/tunnel.js'
 import { RegistryGrant, RegistryGrantRequest } from '../registry/registry-grant.js'
 import { DnsChallengeClear, DnsChallengeReady, DnsChallengeRequest } from '../dns/dns-challenge.js'
@@ -189,6 +190,9 @@ export class FakePlatform
                 return null
             case MessageKind.ServiceAccountKeys:
                 await this.Take(envelope, ServiceAccountKeys)
+                return null
+            case MessageKind.HiveIngressAddress:
+                await this.Take(envelope, HiveIngressAddress)
                 return null
             case MessageKind.HiveKeyRotation:
                 return this.RotateHiveKey(envelope)
