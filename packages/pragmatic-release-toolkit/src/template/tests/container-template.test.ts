@@ -185,11 +185,11 @@ describe('ContainerTemplate', () =>
         }
     })
 
-    it('the .npmrc names the scoped registry and reads its token from NODE_AUTH_TOKEN', () =>
+    it('the .npmrc names the scoped registry and reads its token from CI_TOKEN', () =>
     {
         const npmrc = TemplateFixture.File(TemplateFixture.Render(ReleaseApp.HiveAgent), '.npmrc')
         assert.match(npmrc, /^@pragmatic-tech-ai:registry=https:\/\/npm\.pkg\.github\.com$/m)
-        assert.match(npmrc, /^\/\/npm\.pkg\.github\.com\/:_authToken=\$\{NODE_AUTH_TOKEN\}$/m)
+        assert.match(npmrc, /^\/\/npm\.pkg\.github\.com\/:_authToken=\$\{CI_TOKEN\}$/m)
         assert.doesNotMatch(npmrc, /gh[pousr]_[A-Za-z0-9]/)
     })
 

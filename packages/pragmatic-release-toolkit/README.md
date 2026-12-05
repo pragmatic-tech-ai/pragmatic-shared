@@ -64,7 +64,7 @@ The platform release toolkit, lifted from pragmatic-server by the container spli
   typescript it loads as runtime dependencies) → `runtime` → `<app>`; every package from GitHub Packages through the
   lock, the npmrc only as the BuildKit secret `npmrc`, the runtime as user 10001 under `/workspace/<app>`, the layout
   `pragmatic-closure-check` reads), `docker-bake.hcl` (targets `components` and `<app>`), `.npmrc` (token from
-  `NODE_AUTH_TOKEN`), `.dockerignore`, the tsconfigs, `.gitattributes`, `.gitignore` and the caller workflows
+  `CI_TOKEN`, the organisation secret's name and the developer's environment variable), `.dockerignore`, the tsconfigs, `.gitattributes`, `.gitignore` and the caller workflows
   `.github/workflows/ci.yml` / `release.yml` on pragmatic-shared's reusable `container-ci.yml` /
   `container-release.yml` at the tag of the toolkit version that renders them (`ContainerTemplate.WorkflowRef`, `v<version>`, protected on pragmatic-shared; the render-drift check holds it, a re-render after a toolkit bump moves it). The release verifies the tagged commit is on main and runs CI's checks up to the bake before it bakes, and never moves a released `:<version>` tag or replaces an attached asset. The entry is
   `[<workspace>/]src/<path>.ts`; the descriptor comes from `[<workspace>/]dist/release-components.js`, which exports
