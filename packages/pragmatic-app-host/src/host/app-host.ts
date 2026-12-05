@@ -140,6 +140,13 @@ export class AppHost
         this.problems = modules.Problems ?? new ProblemMapper(err => console.error(AppHost.LogPrefix, err))
         this.denials = modules.DenialLimiter ?? new RateLimiter(new InMemoryThrottleRepository(), { Name: AppHost.DenialLimiterName, MaxHits: AppHost.DenialMaxHits, WindowMs: AppHost.DenialWindowMs, LockoutMs: AppHost.DenialLockoutMs })
         this.wss = new WebSocketServer({ noServer: true, handleProtocols: protocols => AppHost.FirstProtocol(protocols) })
+        // Fail closed at wiring time: once a gate decides governed mutations it reads each route's catalogue id and
+        // ceiling, so an incomplete or ambiguous catalogue must never reach it. Without a gate the per-request wall
+        // handles un-ceilinged routes, so the assertion is scoped to the gate being present.
+        if (modules.Automation !== undefined)
+        {
+            RouteCatalogue.AssertComplete(modules.Routes.All())
+        }
     }
 
     /** Readiness for /readyz (liveness is always ok while the process serves). */
