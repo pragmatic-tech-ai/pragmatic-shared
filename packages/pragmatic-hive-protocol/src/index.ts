@@ -28,6 +28,7 @@ export type { EnvelopeVerifierOptions, IKeyResolver } from './envelope/envelope-
 export { HiveLevel, HiveLevels } from './hive/hive-level.js'
 export { ConsoleAddress, ConsoleAddressOption } from './hive/console-address.js'
 export type { ConsoleAddressJson } from './hive/console-address.js'
+export { HiveIngressAddress } from './hive/hive-ingress-address.js'
 export { HiveEnrolmentRequest, HiveEnrolmentResponse } from './hive/hive-enrolment.js'
 export type { HiveEnrolmentRequestJson, HiveEnrolmentRequestOptions, HiveEnrolmentResponseJson, HiveEnrolmentResponseOptions } from './hive/hive-enrolment.js'
 export { ConsoleAdvert, ConsoleAdvertAccepted, ConsoleDomainVerify, ConsoleDomainVerified, DomainVerificationAnswer, DomainVerificationState } from './hive/console-advert-message.js'
