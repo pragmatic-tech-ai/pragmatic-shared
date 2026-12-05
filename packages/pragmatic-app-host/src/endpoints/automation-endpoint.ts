@@ -221,7 +221,13 @@ export class AutomationEndpoint
             return
         }
         ctx.NoteAudit(K.ApprovalNotePrefix + id + K.ApprovedNoteSuffix)
-        ctx.WriteJson(K.StatusOk, (await this.Gate.Approvals.Get(id))?.ToView(now))
+        const resolved = await this.Gate.Approvals.Get(id)
+        if (resolved === undefined)
+        {
+            ctx.WriteJson(K.StatusNotFound, { [K.ErrorField]: K.NotFoundError })
+            return
+        }
+        ctx.WriteJson(K.StatusOk, resolved.ToView(now))
     }
 
     private async Refuse(ctx: RequestContext): Promise<void>
@@ -243,6 +249,12 @@ export class AutomationEndpoint
             return
         }
         ctx.NoteAudit(K.ApprovalNotePrefix + id + K.RefusedNoteSuffix)
-        ctx.WriteJson(K.StatusOk, (await this.Gate.Approvals.Get(id))?.ToView(now))
+        const resolved = await this.Gate.Approvals.Get(id)
+        if (resolved === undefined)
+        {
+            ctx.WriteJson(K.StatusNotFound, { [K.ErrorField]: K.NotFoundError })
+            return
+        }
+        ctx.WriteJson(K.StatusOk, resolved.ToView(now))
     }
 }

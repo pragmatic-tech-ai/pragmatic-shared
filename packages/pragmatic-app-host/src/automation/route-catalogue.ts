@@ -43,6 +43,8 @@ export class RouteCatalogue
             }
             entries.push({
                 ActionId: route.ActionId ?? '',
+                // Safe: AssertComplete validates every governed route carries a ceiling at startup,
+                // and the gate refuses an un-ceilinged governed route at runtime.
                 Ceiling: route.Ceiling!,
                 Method: route.Method,
                 Pattern: route.Definition.Pattern,
