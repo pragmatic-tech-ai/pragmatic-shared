@@ -1,0 +1,203 @@
+import type { Route } from '../routing/route-table.js'
+import { JsonApi } from '../http/json-api.js'
+import { AutomationCeiling } from './automation-ceiling.js'
+import type { IAutomationPolicyRepository } from './automation-policy-repository.js'
+import { Approval, ApprovalIds, ApprovalPreview, ApprovalStatus, RequestDigest } from './approval.js'
+import type { IApprovalRepository } from './approval-repository.js'
+import { RouteCatalogue } from './route-catalogue.js'
+import type { ActionProbe } from './action-variant.js'
+
+export enum GateDecisionKind
+{
+    Run = 'run',
+    Refuse = 'refuse',
+    Queued = 'queued',
+    Conflict = 'conflict',
+}
+
+export enum GateRefuseReason
+{
+    Ceiling = 'ceiling',
+    Setting = 'setting',
+    Disabled = 'disabled',
+}
+
+export enum GateConflictReason
+{
+    NotFound = 'not_found',
+    Principal = 'principal',
+    Digest = 'digest',
+    NotApproved = 'not_approved',
+    Used = 'used',
+    Expired = 'expired',
+}
+
+/** The buffered request, resolved against its route, as the gate sees it. */
+export interface GateInput
+{
+    Route: Route
+    Params: ReadonlyMap<string, string>
+    Method: string
+    Path: string
+    Query: URLSearchParams
+    Body: Buffer
+    Principal: string
+    ApprovalId: string | undefined
+}
+
+export interface RunDecision
+{
+    Kind: GateDecisionKind.Run
+    ActionId: string
+    Note: string | undefined
+}
+
+export interface RefuseDecision
+{
+    Kind: GateDecisionKind.Refuse
+    ActionId: string | undefined
+    Ceiling: AutomationCeiling | undefined
+    Reason: GateRefuseReason
+}
+
+export interface QueuedDecision
+{
+    Kind: GateDecisionKind.Queued
+    Approval: Approval
+    Existing: boolean
+}
+
+export interface ConflictDecision
+{
+    Kind: GateDecisionKind.Conflict
+    Reason: GateConflictReason
+}
+
+export type GateDecision = RunDecision | RefuseDecision | QueuedDecision | ConflictDecision
+
+/** The automation permission decision: effective level, the approval queue, and single-use ticket redemption. */
+export class AutomationGate
+{
+    private static readonly Utf8 = 'utf8'
+    private static readonly ApprovedByPrefix = 'approved by '
+    private static readonly ApprovalInfix = ', approval '
+
+    public constructor(
+        public readonly Policies: IAutomationPolicyRepository,
+        public readonly Approvals: IApprovalRepository,
+        public readonly Clock: () => Date = () => new Date(),
+    )
+    {
+    }
+
+    public async Decide(input: GateInput): Promise<GateDecision>
+    {
+        const resolved = RouteCatalogue.Resolve(input.Route, AutomationGate.Probe(input))
+        if (resolved.ActionId === undefined || resolved.Ceiling === undefined)
+        {
+            return AutomationGate.Refuse(resolved.ActionId, resolved.Ceiling, GateRefuseReason.Ceiling)
+        }
+        const actionId = resolved.ActionId
+        const now = this.Clock()
+        const policy = await this.Policies.Load()
+        const level = policy.EffectiveLevel(actionId, resolved.Ceiling, input.Principal)
+
+        if (level === AutomationCeiling.None)
+        {
+            let reason = GateRefuseReason.Setting
+            if (resolved.Ceiling === AutomationCeiling.None)
+            {
+                reason = GateRefuseReason.Ceiling
+            }
+            else if (!policy.Enabled)
+            {
+                reason = GateRefuseReason.Disabled
+            }
+            return AutomationGate.Refuse(actionId, resolved.Ceiling, reason)
+        }
+        if (level === AutomationCeiling.Autonomous)
+        {
+            return { Kind: GateDecisionKind.Run, ActionId: actionId, Note: undefined }
+        }
+
+        const digest = RequestDigest.Of(input.Method, input.Path, input.Query, input.Body)
+        if (input.ApprovalId === undefined)
+        {
+            const existing = await this.Approvals.FindPending(input.Principal, digest, now)
+            if (existing !== undefined)
+            {
+                return { Kind: GateDecisionKind.Queued, Approval: existing, Existing: true }
+            }
+            const approval = new Approval(
+                ApprovalIds.New(), input.Principal, actionId, input.Method, input.Path, digest,
+                ApprovalPreview.Of(input.Body, input.Route.Definition.Sensitive ?? []),
+                now, new Date(now.getTime() + policy.PendingLifetimeMs), ApprovalStatus.Pending,
+                undefined, undefined, undefined, undefined,
+            )
+            await this.Approvals.Create(approval, now)
+            return { Kind: GateDecisionKind.Queued, Approval: approval, Existing: false }
+        }
+
+        const approval = await this.Approvals.Get(input.ApprovalId)
+        if (approval === undefined)
+        {
+            return AutomationGate.Conflict(GateConflictReason.NotFound)
+        }
+        if (approval.Principal !== input.Principal)
+        {
+            return AutomationGate.Conflict(GateConflictReason.Principal)
+        }
+        if (approval.Digest !== digest)
+        {
+            return AutomationGate.Conflict(GateConflictReason.Digest)
+        }
+        const status = approval.StatusAt(now)
+        if (status === ApprovalStatus.Used)
+        {
+            return AutomationGate.Conflict(GateConflictReason.Used)
+        }
+        if (status === ApprovalStatus.Expired)
+        {
+            return AutomationGate.Conflict(GateConflictReason.Expired)
+        }
+        if (status !== ApprovalStatus.Approved)
+        {
+            return AutomationGate.Conflict(GateConflictReason.NotApproved)
+        }
+        if (!await this.Approvals.Consume(input.ApprovalId, now))
+        {
+            return AutomationGate.Conflict(GateConflictReason.Used)
+        }
+        return {
+            Kind: GateDecisionKind.Run,
+            ActionId: actionId,
+            Note: AutomationGate.ApprovedByPrefix + approval.ResolvedBy + AutomationGate.ApprovalInfix + approval.Id,
+        }
+    }
+
+    /** A tolerant probe: a body that is not a plain JSON object (or does not parse) is simply absent. */
+    private static Probe(input: GateInput): ActionProbe
+    {
+        let body: Record<string, unknown> | undefined
+        try
+        {
+            const parsed = JsonApi.ParseJson(input.Body.toString(AutomationGate.Utf8))
+            body = (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed as Record<string, unknown> : undefined
+        }
+        catch
+        {
+            body = undefined
+        }
+        return { Params: input.Params, Body: body }
+    }
+
+    private static Refuse(actionId: string | undefined, ceiling: AutomationCeiling | undefined, reason: GateRefuseReason): RefuseDecision
+    {
+        return { Kind: GateDecisionKind.Refuse, ActionId: actionId, Ceiling: ceiling, Reason: reason }
+    }
+
+    private static Conflict(reason: GateConflictReason): ConflictDecision
+    {
+        return { Kind: GateDecisionKind.Conflict, Reason: reason }
+    }
+}
