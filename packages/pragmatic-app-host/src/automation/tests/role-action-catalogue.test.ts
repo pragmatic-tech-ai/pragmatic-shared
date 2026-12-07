@@ -127,6 +127,29 @@ describe('RouteRoleActionCatalogue', () =>
         assert.deepEqual(Fixture.ActionsFor(sets, RoleRef.TenantRole('b')), ['platform.zeta.verb'])
     })
 
+    test('Of attributes a mixed [AnySignedIn, role] list to both', () =>
+    {
+        const routes = Fixture.Table(Fixture.Route({ Role: [ClaimsAuthorizer.AnySignedIn, 'admin'], ActionId: 'platform.mix.verb', Ceiling: AutomationCeiling.Supervised })).All()
+        const sets = RouteRoleActionCatalogue.Of(routes).All()
+        assert.deepEqual(Fixture.ActionsFor(sets, RoleRef.AnySignedIn), ['platform.mix.verb'])
+        assert.deepEqual(Fixture.ActionsFor(sets, RoleRef.TenantRole('admin')), ['platform.mix.verb'])
+    })
+
+    test('All returns an immutable enumeration', () =>
+    {
+        const routes = Fixture.Table(Fixture.Route({ Role: 'admin', ActionId: 'platform.a.verb', Ceiling: AutomationCeiling.Supervised })).All()
+        const sets = RouteRoleActionCatalogue.Of(routes).All()
+        assert.equal(Object.isFrozen(sets), true)
+        assert.equal(Object.isFrozen(sets[0]), true)
+        assert.equal(Object.isFrozen(sets[0].Actions), true)
+    })
+
+    test('AssertComplete surfaces the catalogue missing-id message for a governed route without an id', () =>
+    {
+        const routes = Fixture.Table(Fixture.Route({ Role: 'admin', Pattern: '/noid' })).All()
+        assert.throws(() => RouteRoleActionCatalogue.AssertComplete(routes), /no catalogue action id: POST \/noid/)
+    })
+
     test('Of skips ungoverned routes (reads)', () =>
     {
         const routes = Fixture.Table(Fixture.Route({ Method: HttpMethod.Get, Role: 'admin' })).All()

@@ -112,9 +112,9 @@ export class RouteRoleActionCatalogue implements IRoleActionCatalogue
         const sets: RoleActionSet[] = []
         for (const [key, ref] of refs)
         {
-            sets.push({ Role: ref, Actions: [...(actions.get(key) ?? [])].sort() })
+            sets.push(Object.freeze({ Role: ref, Actions: Object.freeze([...(actions.get(key) ?? [])].sort()) }))
         }
-        return new RouteRoleActionCatalogue(sets)
+        return new RouteRoleActionCatalogue(Object.freeze(sets))
     }
 
     public All(): readonly RoleActionSet[]
@@ -122,9 +122,11 @@ export class RouteRoleActionCatalogue implements IRoleActionCatalogue
         return this.sets
     }
 
-    /** Throw unless every catalogued action id is attributed to at least one role requirement. */
+    /** Throw unless the route catalogue is itself complete (RouteCatalogue.AssertComplete, whose precise missing or
+     *  invalid id message wins) and every catalogued action id is attributed to at least one role requirement. */
     public static AssertComplete(routes: readonly Route[]): void
     {
+        RouteCatalogue.AssertComplete(routes)
         const attributed = new Set(RouteRoleActionCatalogue.Of(routes).All().flatMap(s => s.Actions))
         for (const entry of RouteCatalogue.Of(routes))
         {
