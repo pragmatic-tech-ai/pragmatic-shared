@@ -113,7 +113,9 @@ else is a generic 500).
     notifier lives in `pragmatic-mail`, which depends on app-host, never the other way.
   - **The role-to-actions enumeration.** `IRoleActionCatalogue` / `RouteRoleActionCatalogue` list, per role, the
     actions that role can reach. It is read-only and derived from the route table: the projectable role set, never an
-    authorization input, and it has no HTTP route. Consoles assert
+    authorization input, and it has no HTTP route. It is per console: application-role names are console-local (the
+    bare app-role name; realm claims qualify it by application), so a projector merging several consoles must qualify
+    application roles by console/application. Consoles assert
     `RouteRoleActionCatalogue.AssertComplete(table.All())` in their catalogue test.
 
 Every repository has an in-memory implementation (tests) and a Postgres one (`Sql*Repository.Open(session)`, its

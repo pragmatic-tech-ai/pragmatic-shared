@@ -12,13 +12,20 @@ export enum RoleRequirementKind
     Public = 'public',
 }
 
-/** A frozen value object naming one role requirement a route can be admitted by. */
+/**
+ * A frozen value object naming one role requirement a route can be admitted by.
+ *
+ * The enumeration is per console: it is derived from one console's route table. Application-role names are
+ * console-local, the bare app-role name the console's routes carry (realm claims qualify it by application). A
+ * projector merging several consoles must therefore qualify application roles by console/application.
+ */
 export class RoleRef
 {
-    public static readonly AnySignedIn: RoleRef = new RoleRef(RoleRequirementKind.AnySignedIn, ClaimsAuthorizer.AnySignedIn)
-    public static readonly Public: RoleRef = new RoleRef(RoleRequirementKind.Public, '')
-
+    private static readonly PublicName = ''
     private static readonly KeySeparator = ':'
+
+    public static readonly AnySignedIn: RoleRef = new RoleRef(RoleRequirementKind.AnySignedIn, ClaimsAuthorizer.AnySignedIn)
+    public static readonly Public: RoleRef = new RoleRef(RoleRequirementKind.Public, RoleRef.PublicName)
 
     private constructor(
         public readonly Kind: RoleRequirementKind,
