@@ -111,6 +111,10 @@ else is a generic 500).
     send, closing the connection, after 60 s); otherwise work freed from its slot keeps running past the cap. A
     Notifier needs the gate's `Console`, which must be the endpoint's. App-host defines only the seam: the mail
     notifier lives in `pragmatic-mail`, which depends on app-host, never the other way.
+  - **The role-to-actions enumeration.** `IRoleActionCatalogue` / `RouteRoleActionCatalogue` list, per role, the
+    actions that role can reach. It is read-only and derived from the route table: the projectable role set, never an
+    authorization input, and it has no HTTP route. Consoles assert
+    `RouteRoleActionCatalogue.AssertComplete(table.All())` in their catalogue test.
 
 Every repository has an in-memory implementation (tests) and a Postgres one (`Sql*Repository.Open(session)`, its
 schema applied by `SqlMigrationRunner`: modules `app_host.sessions`, `app_host.audit`, `app_host.ws_tickets`,
