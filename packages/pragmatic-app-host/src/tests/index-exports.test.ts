@@ -42,6 +42,7 @@ test('index exports the automation surface', () =>
 
 test('index exports the role-action types', () =>
 {
+    // Type-only probe: it exists to prove the type exports resolve under `npm run typecheck`; nothing runs here.
     const probe: { Catalogue?: IRoleActionCatalogue, Set?: RoleActionSet } = {}
     assert.deepEqual(probe, {})
 })

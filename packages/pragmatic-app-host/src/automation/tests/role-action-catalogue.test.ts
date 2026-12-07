@@ -4,7 +4,12 @@ import { RouteTable } from '../../routing/route-table.js'
 import { RouteAuth } from '../../routing/route.js'
 import type { RouteDefinition } from '../../routing/route.js'
 import { HttpMethod } from '../../http/http-method.js'
-import { ClaimsAuthorizer } from '../../authz/claims-authorizer.js'
+import { RealmRoleClaims } from '@pragmatic-tech-ai/pragmatic-identity'
+import { AuthorizationOutcome, ClaimsAuthorizer } from '../../authz/claims-authorizer.js'
+import { SessionRecord } from '../../session/session-record.js'
+import { SessionClaims } from '../../session/session-claims.js'
+import { SessionPolicy } from '../../session/session-policy.js'
+import type { Route } from '../../routing/route-table.js'
 import { AutomationCeiling } from '../automation-ceiling.js'
 import type { ActionProbe, ActionVariant } from '../action-variant.js'
 import { RoleRef, RoleRequirementKind, RouteRoleActionCatalogue } from '../role-action-catalogue.js'
@@ -30,6 +35,21 @@ class Fixture
             table.Add(definition)
         }
         return table
+    }
+
+    /** A session holding just the one named role, in the claim ClaimsAuthorizer reads for its kind. */
+    public static SessionHolding(role: RoleRef): SessionRecord
+    {
+        const claim = role.Kind === RoleRequirementKind.TenantRole ? RealmRoleClaims.RolesClaim : RealmRoleClaims.AppRolesClaim
+        const now = new Date()
+        return new SessionRecord('id', 'alice', SessionClaims.From({ [claim]: [role.Name] }), now, new Date(now.getTime() + 1000), now, new SessionPolicy(1000))
+    }
+
+    /** Every catalogued id a governed route contributes: its own id plus its variants'. */
+    public static IdsOf(route: Route): readonly string[]
+    {
+        const ids = route.ActionId === undefined || route.ActionId.length === 0 ? [] : [route.ActionId]
+        return [...ids, ...(route.Definition.Variants ?? []).map(v => v.ActionId)]
     }
 
     public static ActionsFor(sets: readonly RoleActionSet[], role: RoleRef): readonly string[] | undefined
@@ -194,5 +214,61 @@ describe('RouteRoleActionCatalogue', () =>
     {
         const routes = Fixture.Table(Fixture.Route({ Role: 'admin', ActionId: '', Ceiling: AutomationCeiling.Supervised })).All()
         assert.equal(RouteRoleActionCatalogue.Of(routes).All().length, 0)
+    })
+})
+
+describe('RouteRoleActionCatalogue agrees with ClaimsAuthorizer', () =>
+{
+    const mixed = (): readonly Route[] => Fixture.Table(
+        Fixture.Route({ Pattern: '/both', Role: 'admin', AppRole: 'finance', ActionId: 'x.both.verb', Ceiling: AutomationCeiling.Supervised }),
+        Fixture.Route({ Pattern: '/list', Role: ['admin', 'ops'], ActionId: 'x.list.verb', Ceiling: AutomationCeiling.Supervised }),
+        Fixture.Route({ Pattern: '/star', Role: ClaimsAuthorizer.AnySignedIn, ActionId: 'x.star.verb', Ceiling: AutomationCeiling.Supervised }),
+        Fixture.Route({ Pattern: '/variant', AppRole: ['finance', 'auditor'], ActionId: 'x.variant.base', Ceiling: AutomationCeiling.Supervised, Variants: [Fixture.Variant('x.variant.alt', AutomationCeiling.Supervised, () => true)] }),
+        Fixture.Route({ Pattern: '/public', Auth: RouteAuth.Public, ActionId: 'x.public.verb', Ceiling: AutomationCeiling.Supervised }),
+        Fixture.Route({ Pattern: '/only-ops', Role: 'ops', ActionId: 'x.ops.verb', Ceiling: AutomationCeiling.Supervised }),
+    ).All()
+
+    test('every action credited to a named role is allowed by the authorizer for a session holding just that role', () =>
+    {
+        const routes = mixed()
+        const authorizer = new ClaimsAuthorizer()
+        const named = RouteRoleActionCatalogue.Of(routes).All().filter(s => s.Role.IsNamedRole)
+        assert.ok(named.length >= 4, 'the table yields several named roles')
+        for (const set of named)
+        {
+            const session = Fixture.SessionHolding(set.Role)
+            for (const action of set.Actions)
+            {
+                const owners = routes.filter(r => Fixture.IdsOf(r).includes(action))
+                assert.ok(owners.length > 0, action)
+                for (const route of owners)
+                {
+                    assert.equal(authorizer.Authorize(route.Definition, session), AuthorizationOutcome.Allowed, `${set.Role.Key()} -> ${action}`)
+                }
+            }
+        }
+    })
+
+    test('a named role is not credited with an action whose route the authorizer denies it', () =>
+    {
+        const routes = mixed()
+        const authorizer = new ClaimsAuthorizer()
+        const sets = RouteRoleActionCatalogue.Of(routes).All()
+        const admin = RoleRef.TenantRole('admin')
+        const session = Fixture.SessionHolding(admin)
+        const denied = routes.find(r => r.Definition.Pattern === '/only-ops') as Route
+        assert.equal(authorizer.Authorize(denied.Definition, session), AuthorizationOutcome.Forbidden)
+        assert.equal(Fixture.ActionsFor(sets, admin)?.includes('x.ops.verb'), false)
+        for (const set of sets.filter(x => x.Role.IsNamedRole))
+        {
+            const held = Fixture.SessionHolding(set.Role)
+            for (const route of routes.filter(r => authorizer.Authorize(r.Definition, held) !== AuthorizationOutcome.Allowed))
+            {
+                for (const id of Fixture.IdsOf(route))
+                {
+                    assert.equal(set.Actions.includes(id), false, `${set.Role.Key()} must not list ${id}`)
+                }
+            }
+        }
     })
 })
