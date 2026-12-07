@@ -35,6 +35,11 @@ export class AppSessionClient extends ApiClientBase
     private static readonly NoChangePassword = 'AppSessionClient: no change-password path is configured'
     private static readonly NoTicket = 'AppSessionClient: the ticket reply carries no ticket'
     private static readonly RedirectField = 'redirect'
+    private static readonly ReturnParam = 'return'
+    private static readonly QueryStart = '?'
+    private static readonly QueryJoin = '&'
+    private static readonly Assign = '='
+    private static readonly FragmentStart = '#'
     private static readonly WebProtocols: ReadonlySet<string> = new Set(['https:', 'http:'])
 
     public constructor(config: AppShellConfig, fetcher?: FetchFunction)
@@ -71,14 +76,23 @@ export class AppSessionClient extends ApiClientBase
         await this.Post<unknown>(this.Config.Paths.PasswordLogin, body, AuthFailureSignal.Quiet)
     }
 
-    /** Starts the OIDC sign-in: the browser leaves for the begin route, which redirects to the realm's sign-in service. */
-    public BeginOidcSignIn(navigator: IPageNavigator): void
+    /** Starts the OIDC sign-in: the browser leaves for the begin route, which redirects to the realm's sign-in service.
+     *  `returnTo` (an own-origin path + query, e.g. a deep link's DeepLink.ReturnPath) rides along as the begin's
+     *  `return`, only when the host's ReturnPathPolicy would admit it as plain (never a fragment, never off-origin);
+     *  otherwise the sign-in begins without one and lands on the host's default. */
+    public BeginOidcSignIn(navigator: IPageNavigator, returnTo?: string): void
     {
+        const K = AppSessionClient
         if (!this.Config.Offers(SignInMethod.Oidc))
         {
-            throw new Error(AppSessionClient.NoOidcSignIn)
+            throw new Error(K.NoOidcSignIn)
         }
-        navigator.Assign(this.Url(this.Config.Paths.OidcBegin))
+        let url = this.Url(this.Config.Paths.OidcBegin)
+        if (returnTo !== undefined && AppShellConfig.IsOwnOriginPath(returnTo) && !returnTo.includes(K.FragmentStart) && AppShellConfig.IsReturnPath(returnTo))
+        {
+            url += (url.includes(K.QueryStart) ? K.QueryJoin : K.QueryStart) + K.ReturnParam + K.Assign + encodeURIComponent(returnTo)
+        }
+        navigator.Assign(url)
     }
 
     /**

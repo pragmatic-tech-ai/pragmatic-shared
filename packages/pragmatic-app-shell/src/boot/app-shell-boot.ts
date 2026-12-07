@@ -2,6 +2,7 @@ import type { AppSession } from '../api/app-session.js'
 import type { AppSessionClient } from '../api/app-session-client.js'
 import type { IPageNavigator } from '../browser/browser-page.js'
 import { AppShellConfig } from '../config/app-shell-config.js'
+import type { DeepLink } from '../config/deep-link.js'
 
 /** What the boot did. */
 export enum BootOutcome
@@ -36,8 +37,9 @@ export interface IShellApplications<TApp>
     /** Shows that the last sign-in did not complete (its SignInPageViewModel.ShowSignInFailed, whose Try again signs
      *  in again); absent: ShowSignInError. */
     ShowSignInFailed?(app: TApp, message: string): void
-    /** Binds the session service (AppSessionService.Initialize) and anything else the shell needs before it mounts. */
-    StartShell(app: TApp, session: AppSession, client: AppSessionClient): Promise<void> | void
+    /** Binds the session service (AppSessionService.Initialize) and anything else the shell needs before it mounts.
+     *  `deepLink` is the page's approval deep link (`?approval=<id>`, validated), for the portal to open that approval. */
+    StartShell(app: TApp, session: AppSession, client: AppSessionClient, deepLink?: DeepLink): Promise<void> | void
     Mount(app: TApp): void
 }
 
@@ -55,11 +57,16 @@ export class AppShellBoot<TApp>
     private static readonly UnreachableSeparator = ': '
     private static readonly FailedPrefix = 'Signing in to '
     private static readonly FailedSuffix = " didn't complete."
+    private static readonly RootPath = '/'
+
+    /** The page's approval deep link (`?approval=<id>` of the approval id shape), or undefined. */
+    public readonly DeepLink: DeepLink | undefined
 
     /** `search` is the page's query (`window.location.search`): the host's failure marker lands there. `path` is the
      *  page's path (`window.location.pathname`), compared with Paths.SignedOut. */
     public constructor(private readonly client: AppSessionClient, private readonly apps: IShellApplications<TApp>, private readonly navigator: IPageNavigator, private readonly search: string = '', private readonly path: string = '')
     {
+        this.DeepLink = AppShellConfig.DeepLinkOf(search)
     }
 
     public async Run(): Promise<BootOutcome>
@@ -93,17 +100,25 @@ export class AppShellBoot<TApp>
             }
             if (this.client.Config.RedirectsWhenSignedOut)
             {
-                this.client.BeginOidcSignIn(this.navigator)
+                this.client.BeginOidcSignIn(this.navigator, this.ReturnTo())
                 return BootOutcome.Redirected
             }
             this.apps.Mount(await this.apps.LoadSignIn())
             return BootOutcome.SignInPage
         }
         const shell = await this.apps.LoadShell()
-        const started = this.apps.StartShell(shell, session, this.client)
+        const started = this.apps.StartShell(shell, session, this.client, this.DeepLink)
         this.apps.Mount(shell)
         await started
         return BootOutcome.Shell
+    }
+
+    /** Where the sign-in returns to keep the deep link: the page path (the base path's root when none was given) with
+     *  only the approval query; undefined without a deep link or when the host would refuse it. */
+    private ReturnTo(): string | undefined
+    {
+        const page = this.path.length > 0 ? this.path : this.client.Config.ApiBasePath + AppShellBoot.RootPath
+        return this.DeepLink?.ReturnPath(page)
     }
 
     private async ShowSignInFailed(): Promise<BootOutcome>

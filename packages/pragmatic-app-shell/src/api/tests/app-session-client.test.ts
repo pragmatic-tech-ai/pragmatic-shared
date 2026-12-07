@@ -64,6 +64,36 @@ describe('AppSessionClient', () =>
         assert.equal(fetch.Calls.length, 0)
     })
 
+    it('carries a return path to the OIDC begin, encoded', () =>
+    {
+        const page = new FakePage()
+        Kit.Client(new FetchStub()).BeginOidcSignIn(page, '/?approval=abc')
+        Kit.Client(new FetchStub(), { ApiBasePath: '/cabinet' }).BeginOidcSignIn(page, '/cabinet/?approval=abc')
+        Kit.Client(new FetchStub()).BeginOidcSignIn(page)
+        assert.deepEqual(page.Assigned, [
+            '/auth/oidc/begin?return=%2F%3Fapproval%3Dabc',
+            '/cabinet/auth/oidc/begin?return=%2Fcabinet%2F%3Fapproval%3Dabc',
+            '/auth/oidc/begin',
+        ])
+    })
+
+    it('appends the return to a begin path that already has a query', () =>
+    {
+        const page = new FakePage()
+        Kit.Client(new FetchStub(), { Paths: { OidcBegin: '/auth/oidc/begin?prompt=login' } }).BeginOidcSignIn(page, '/?approval=abc')
+        assert.deepEqual(page.Assigned, ['/auth/oidc/begin?prompt=login&return=%2F%3Fapproval%3Dabc'])
+    })
+
+    it('never sends a fragment, an off-origin or a host-refused return: it begins without one', () =>
+    {
+        const page = new FakePage()
+        for (const returnTo of ['/?approval=abc#x', '#x', 'https://evil.com/', '//evil.com/', '/\\evil.com', 'javascript:alert(1)', '/a%2fb?approval=abc', '/../x', '', '/a b'])
+        {
+            Kit.Client(new FetchStub()).BeginOidcSignIn(page, returnTo)
+        }
+        assert.ok(page.Assigned.every(url => url === '/auth/oidc/begin'), page.Assigned.join(' '))
+    })
+
     it('starts OIDC sign-in by navigating to the begin path under the base path', () =>
     {
         const page = new FakePage()
