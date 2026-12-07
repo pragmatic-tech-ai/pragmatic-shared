@@ -34,6 +34,7 @@ export class InMemoryAuditRepository implements IAuditRepository
 
     public async Recent(limit: number): Promise<readonly AuditEntry[]>
     {
-        return [...this.entries].sort((a, b) => b.At.getTime() - a.At.getTime()).slice(0, limit)
+        // Newest first; entries sharing a timestamp keep the later-appended first (a stable sort of the reversed list).
+        return [...this.entries].reverse().sort((a, b) => b.At.getTime() - a.At.getTime()).slice(0, limit)
     }
 }
