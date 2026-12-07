@@ -65,7 +65,7 @@ describe('AppShellConfig.IsReturnPath', () =>
 
     it('refuses what the host refuses', () =>
     {
-        for (const path of ['', 'x', '//evil.com', '/\\evil.com', 'https://evil.com/', '/a#f', '/a?x=1#f', '/a%2fb', '/a%5Cb', '/%2E', '/a/../b', '/a/./b', '/a b', '/a\tb', '/a\u0000', '/' + 'a'.repeat(2048)])
+        for (const path of ['', 'x', '//evil.com', '/\\evil.com', '/a?x=\\', '/a?x=\\evil', 'https://evil.com/', '/a#f', '/a?x=1#f', '/a%2fb', '/a%5Cb', '/%2E', '/a/../b', '/a/./b', '/a b', '/a\tb', '/a\u0000', '/' + 'a'.repeat(2048)])
         {
             assert.equal(AppShellConfig.IsReturnPath(path), false, JSON.stringify(path))
         }

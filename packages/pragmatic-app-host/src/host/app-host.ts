@@ -123,6 +123,9 @@ export class AppHost
     private static readonly DenialLockoutMs = 60_000
     private static readonly DenialLimiterName = 'denials'
     private static readonly LogPrefix = '[app-host]'
+    private static readonly NotifyDroppedReason = 'dropped: notifications already in flight: '
+    private static readonly NotifyTimedOutReason = 'timed out after '
+    private static readonly NotifyMillisecondsSuffix = ' ms'
 
     private readonly health = new HealthEndpoint()
     private readonly origins: OriginGuard
@@ -134,6 +137,7 @@ export class AppHost
     private readonly wss: WebSocketServer
     private server: Server | undefined
     private ready = true
+    private notificationsInFlight = 0
 
     public constructor(private readonly config: AppHostConfig, private readonly modules: AppHostModules)
     {
@@ -449,7 +453,9 @@ export class AppHost
 
     /** Tells the gate's notifier about a new approval, fire-and-forget: scheduled after the 202 was written, never
      *  awaited by the response path (nor by Close), and a failure (thrown or rejected) is logged through Problems as
-     *  an ApprovalNotifyError (the approval id, the failure's name and message), never failing the request. */
+     *  an ApprovalNotifyError (the approval id, the failure's name and message), never failing the request. Bounded:
+     *  at most the gate's NotifyLimit.MaxInFlight notifications run at once (a further one is dropped and logged), and
+     *  one that has not settled after NotifyLimit.DeadlineMs is logged as timed out and frees its slot. */
     private NotifyQueued(approval: Approval): void
     {
         const gate = this.modules.Automation
@@ -458,11 +464,36 @@ export class AppHost
         {
             return
         }
+        const limit = gate.NotifyLimit
+        if (this.notificationsInFlight >= limit.MaxInFlight)
+        {
+            this.NoteNotifyFailure(approval.Id, AppHost.NotifyDroppedReason + limit.MaxInFlight)
+            return
+        }
+        this.notificationsInFlight++
+        let open = true
+        let timer: NodeJS.Timeout | undefined
+        const settle = (failed: boolean, failure: unknown): void =>
+        {
+            if (!open)
+            {
+                return
+            }
+            open = false
+            clearTimeout(timer)
+            this.notificationsInFlight--
+            if (failed)
+            {
+                this.NoteNotifyFailure(approval.Id, failure)
+            }
+        }
+        timer = setTimeout(() => settle(true, AppHost.NotifyTimedOutReason + limit.DeadlineMs + AppHost.NotifyMillisecondsSuffix), limit.DeadlineMs)
+        timer.unref()
         setImmediate(() =>
         {
             Promise.resolve()
                 .then(() => notifier.Queued(gate.NoticeFor(approval)))
-                .catch(err => this.NoteNotifyFailure(approval.Id, err))
+                .then(() => settle(false, undefined), (err: unknown) => settle(true, err))
         })
     }
 

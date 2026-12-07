@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { ComponentDeclarations } from '@pragmatic-tech-ai/pragmatic-component';
 import { AppliedConfiguration } from '../../applied/applied-configuration.js';
@@ -15,6 +15,28 @@ class PreparedCase
 {
     public static readonly Old = StartFixture.Declaration('0.1.0');
     public static readonly New = StartFixture.Declaration('0.2.0');
+
+    /** Whether this host lets the test create a file symlink (Windows needs the symlink privilege or Developer Mode). */
+    public static async CanSymlinkFiles(folder: string): Promise<boolean>
+    {
+        const probe = join(folder, 'symlink-probe');
+        try
+        {
+            await writeFile(probe + '.target', '');
+            await symlink(probe + '.target', probe);
+            return true;
+        }
+        catch (err)
+        {
+            if ((err as NodeJS.ErrnoException).code === 'EPERM' && process.platform === 'win32') return false;
+            throw err;
+        }
+        finally
+        {
+            await rm(probe, { force: true });
+            await rm(probe + '.target', { force: true });
+        }
+    }
 
     public static Reader(declaration = PreparedCase.New, revalidate = false): ConfigurationRuntimeReader
     {
@@ -194,10 +216,16 @@ test('a revalidating start that cannot carry the document over goes on without i
     });
 });
 
-test('in a mounted ConfigMap layout the entry is read from the folder the applied file resolves to', async () =>
+test('in a mounted ConfigMap layout the entry is read from the folder the applied file resolves to', async t =>
 {
     await StartFixture.InFolder(async folder =>
     {
+        // A file symlink needs the symlink privilege on Windows (Developer Mode); without it the layout cannot be built.
+        if (!await PreparedCase.CanSymlinkFiles(folder))
+        {
+            t.skip('this host may not create file symlinks (Windows without the symlink privilege)');
+            return;
+        }
         // kubelet: <mount>/..2026_x/<key> files, <mount>/..data -> ..2026_x, <mount>/<key> -> ..data/<key>.
         const stamp = join(folder, '..2026_11_23');
         await mkdir(stamp);

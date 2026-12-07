@@ -13,6 +13,8 @@ export enum FakeSmtpMode
     PlainOnly = 'plain-only',
     /** Accepts the connection and never greets (a server that hangs). */
     Silent = 'silent',
+    /** Plain with STARTTLS offered, but answers EHLO one byte every 100 ms, forever (a relay that trickles). */
+    Trickle = 'trickle',
 }
 
 /** One message the fake server accepted: the envelope and the DATA as received (dot-unstuffed). */
@@ -65,6 +67,10 @@ export class FakeSmtpServer
 
     public readonly Messages: FakeSmtpMessage[] = []
     public readonly Commands: string[] = []
+    /** Recipients RCPT refuses with a 550 that echoes the address (as real servers do). */
+    public readonly Refused = new Set<string>()
+    /** How many client connections have closed. */
+    public Closed = 0
     private readonly server: Server
     private readonly sockets = new Set<Socket>()
 
@@ -109,7 +115,11 @@ export class FakeSmtpServer
     private Accept(socket: Socket): void
     {
         this.sockets.add(socket)
-        socket.on('close', () => this.sockets.delete(socket))
+        socket.on('close', () =>
+        {
+            this.sockets.delete(socket)
+            this.Closed++
+        })
         socket.on('error', () => undefined)
         if (this.mode === FakeSmtpMode.Silent)
         {
@@ -170,6 +180,12 @@ export class FakeSmtpServer
         switch (verb)
         {
             case 'EHLO':
+                if (this.mode === FakeSmtpMode.Trickle)
+                {
+                    const trickle = setInterval(() => session.Socket.destroyed ? clearInterval(trickle) : session.Socket.write('2'), 100)
+                    session.Socket.on('close', () => clearInterval(trickle))
+                    return false
+                }
             case 'HELO':
             {
                 const lines = ['250-fake.smtp', '250-AUTH PLAIN LOGIN', '250-8BITMIME']
@@ -212,9 +228,17 @@ export class FakeSmtpServer
                 this.Reply(session, '250 2.1.0 ok')
                 return false
             case 'RCPT':
-                session.To.push(FakeSmtpServer.Angle(rest))
+            {
+                const recipient = FakeSmtpServer.Angle(rest)
+                if (this.Refused.has(recipient))
+                {
+                    this.Reply(session, '550 5.1.1 <' + recipient + '>: Recipient address rejected')
+                    return false
+                }
+                session.To.push(recipient)
                 this.Reply(session, '250 2.1.5 ok')
                 return false
+            }
             case 'DATA':
                 session.InData = true
                 this.Reply(session, '354 end with <CRLF>.<CRLF>')

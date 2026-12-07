@@ -88,6 +88,16 @@ export interface AutomationGateOptions
     Links?: AutomationLinks
     /** Told (best effort, after the 202) when a new approval is queued; absent: nobody is told. */
     Notifier?: IApprovalNotifier
+    /** Bounds on the notifications the host runs. Default: 16 at once, each given up (logged) after 120 s. */
+    NotifyLimit?: NotifyLimit
+}
+
+/** How many approval notifications the host runs at once, and how long it waits for one before logging it as timed
+ *  out and freeing its slot. */
+export interface NotifyLimit
+{
+    MaxInFlight: number
+    DeadlineMs: number
 }
 
 /** The automation permission decision: effective level, the approval queue, and single-use ticket redemption. */
@@ -97,6 +107,8 @@ export class AutomationGate
     private static readonly ApprovedByPrefix = 'approved by '
     private static readonly ApprovalInfix = ', approval '
     private static readonly NoConsoleMessage = 'AutomationGate: a Notifier needs the Console its notices name'
+    private static readonly BadNotifyLimitMessage = 'AutomationGate: NotifyLimit needs a positive integer MaxInFlight and DeadlineMs'
+    public static readonly DefaultNotifyLimit: Readonly<NotifyLimit> = Object.freeze({ MaxInFlight: 16, DeadlineMs: 120_000 })
 
     /** The console link builder the host's 202 and the endpoint's views share (one source); undefined: no link. */
     public readonly Links: AutomationLinks | undefined
@@ -104,6 +116,8 @@ export class AutomationGate
     public readonly Notifier: IApprovalNotifier | undefined
     /** The console kind the notices name; undefined without a notifier unless given. */
     public readonly Console: string | undefined
+    /** The bounds the host applies to notifications. */
+    public readonly NotifyLimit: Readonly<NotifyLimit>
 
     public constructor(
         public readonly Policies: IAutomationPolicyRepository,
@@ -116,9 +130,15 @@ export class AutomationGate
         {
             throw new Error(AutomationGate.NoConsoleMessage)
         }
+        const limit = options.NotifyLimit ?? AutomationGate.DefaultNotifyLimit
+        if (!Number.isInteger(limit.MaxInFlight) || limit.MaxInFlight < 1 || !Number.isInteger(limit.DeadlineMs) || limit.DeadlineMs < 1)
+        {
+            throw new Error(AutomationGate.BadNotifyLimitMessage)
+        }
         this.Links = options.Links
         this.Notifier = options.Notifier
         this.Console = options.Console
+        this.NotifyLimit = Object.freeze({ MaxInFlight: limit.MaxInFlight, DeadlineMs: limit.DeadlineMs })
     }
 
     /** What the notifier is told about a new approval: ids, principal, dates, link and console; never the request. */

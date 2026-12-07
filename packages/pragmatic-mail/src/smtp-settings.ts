@@ -42,7 +42,7 @@ export class SmtpSettings
     private static readonly BadPortMessage = 'SmtpSettings: Port must be an integer from 1 to 65535'
     private static readonly BadTlsMessage = 'SmtpSettings: Tls must be implicit or starttls (plaintext SMTP is not offered)'
     private static readonly BadUserMessage = 'SmtpSettings: User must be a non-empty single line'
-    private static readonly BadFromMessage = 'SmtpSettings: From must be a mail address (optionally Name <address>)'
+    private static readonly BadFromMessage = 'SmtpSettings: From must be a mail address (optionally Name <address>, a plain name)'
     private static readonly NoPasswordFileMessage = 'SmtpSettings: the password file is required'
     private static readonly UnreadablePasswordMessage = 'SmtpSettings: the password file cannot be read: '
     private static readonly EmptyPasswordMessage = 'SmtpSettings: the password file is empty: '
@@ -64,6 +64,8 @@ export class SmtpSettings
         public readonly From: string,
         /** The plain address of From (the envelope sender). */
         public readonly FromAddress: string,
+        /** The display name of From, when it has one. */
+        public readonly FromName: string | undefined,
         /** The extra CA certificate(s) (PEM), when a CA file was given. */
         public readonly Ca: string | undefined,
         password: string,
@@ -90,14 +92,14 @@ export class SmtpSettings
         {
             throw new Error(K.BadUserMessage)
         }
-        const fromAddress = typeof values.From === 'string' ? MailAddress.AddressOf(values.From) : undefined
-        if (fromAddress === undefined)
+        const sender = typeof values.From === 'string' ? MailAddress.SenderOf(values.From) : undefined
+        if (sender === undefined)
         {
             throw new Error(K.BadFromMessage)
         }
         const password = K.ReadPassword(values.PasswordFile)
         const ca = values.CaFile === undefined ? undefined : K.ReadCa(values.CaFile)
-        return new SmtpSettings(values.Host, port, tls, values.User, values.PasswordFile, values.From, fromAddress, ca, password)
+        return new SmtpSettings(values.Host, port, tls, values.User, values.PasswordFile, values.From, sender.Address, sender.Name, ca, password)
     }
 
     /** The SMTP password, for the transport's AUTH only: never log, serialise or put it in a message. */

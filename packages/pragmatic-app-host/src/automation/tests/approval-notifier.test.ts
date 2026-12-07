@@ -74,6 +74,18 @@ describe('AutomationGate notice', () =>
         assert.throws(() => new AutomationGate(new InMemoryAutomationPolicyRepository(), new InMemoryApprovalRepository(), () => new Date(), { Console: ' ', Notifier: new SilentNotifier() }), /Console/)
     })
 
+    it('bounds notifications at 16 in flight and 120 s each by default, and refuses a nonsensical limit', () =>
+    {
+        const policies = new InMemoryAutomationPolicyRepository()
+        const approvals = new InMemoryApprovalRepository()
+        assert.deepEqual({ ...new AutomationGate(policies, approvals).NotifyLimit }, { MaxInFlight: 16, DeadlineMs: 120_000 })
+        assert.deepEqual({ ...new AutomationGate(policies, approvals, () => new Date(), { NotifyLimit: { MaxInFlight: 2, DeadlineMs: 50 } }).NotifyLimit }, { MaxInFlight: 2, DeadlineMs: 50 })
+        for (const limit of [{ MaxInFlight: 0, DeadlineMs: 1 }, { MaxInFlight: 1, DeadlineMs: 0 }, { MaxInFlight: 1.5, DeadlineMs: 1 }, { MaxInFlight: Number.NaN, DeadlineMs: 1 }])
+        {
+            assert.throws(() => new AutomationGate(policies, approvals, () => new Date(), { NotifyLimit: limit }), /NotifyLimit/)
+        }
+    })
+
     it('exposes the notifier it was given, none by default', () =>
     {
         const notifier = new SilentNotifier()
@@ -95,5 +107,8 @@ describe('ApprovalNotifyError', () =>
         assert.ok(!error.message.includes('c2VjcmV0'))
         assert.equal((error as Error & { cause?: unknown }).cause, undefined)
         assert.ok(ApprovalNotifyError.Of('ap-2', 'a string').message.includes('a string'))
+        const hostile = { toString: (): string => { throw new Error('boom') } }
+        assert.equal(ApprovalNotifyError.Of('ap-3', hostile).message, 'approval notifier failed for approval ap-3: non-error failure')
+        assert.equal(ApprovalNotifyError.Of('ap-4', { secret: 'x' }).message, 'approval notifier failed for approval ap-4: non-error failure')
     })
 })

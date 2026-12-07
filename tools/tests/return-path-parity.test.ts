@@ -12,7 +12,7 @@ class ReturnPathCorpus
         '', 'x', '//evil.com', '//evil.com/?approval=abc', '/\\evil.com', '/\\\\evil.com', 'https://evil.com/', 'javascript:alert(1)',
         '/a#f', '/a?x=1#f', '/?approval=abc#x', '/a%2fb', '/a%2Fb/?approval=abc', '/a%5cb', '/a%5Cb', '/%2e', '/%2E%2E/x',
         '/a/../b', '/a/./b', '/..', '/.', '/a b', '/a\tb', '/a\r\nb', '/a\u0000', '/a\u007f', '/aé', '/a%C3%A9', '/' + 'a'.repeat(2047),
-        '/' + 'a'.repeat(2048), '/?approval=' + 'a'.repeat(128), '/a?b?c', '/a;b', '/a@b', '/a:b', '/~user/',
+        '/' + 'a'.repeat(2048), '/?approval=' + 'a'.repeat(128), '/a?b?c', '/a;b', '/a@b', '/a:b', '/~user/', '/a?x=\\', '/a?x=\\evil', '/?approval=a\\b', '/a?x=%5c',
     ]
 }
 

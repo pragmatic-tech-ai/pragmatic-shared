@@ -6,6 +6,7 @@ import { ProblemMapper } from '../../http/problem-mapper.js'
 import { RouteAuth } from '../../routing/route.js'
 import { AutomationCeiling } from '../../automation/automation-ceiling.js'
 import { AutomationGate } from '../../automation/automation-gate.js'
+import type { NotifyLimit } from '../../automation/automation-gate.js'
 import { AutomationLinks } from '../../automation/automation-links.js'
 import { InMemoryAutomationPolicyRepository } from '../../automation/automation-policy-repository.js'
 import { InMemoryApprovalRepository } from '../../automation/approval-repository.js'
@@ -58,10 +59,10 @@ class NotifyKit
     public Gate: AutomationGate | undefined
     public Cookie = ''
 
-    public async Start(notifier: IApprovalNotifier | undefined): Promise<this>
+    public async Start(notifier: IApprovalNotifier | undefined, limit: NotifyLimit | undefined = undefined): Promise<this>
     {
         this.Fixture.Routes.Add({ Method: HttpMethod.Post, Pattern: '/api/sup', Auth: RouteAuth.Session, Role: 'ops', ActionId: 'platform.sup.do', Ceiling: AutomationCeiling.Supervised, Handler: async ctx => ctx.WriteJson(200, { ran: true }) })
-        this.Gate = new AutomationGate(new InMemoryAutomationPolicyRepository(), new InMemoryApprovalRepository(), () => new Date(), { Console: NotifyKit.Console, Links: new AutomationLinks(NotifyKit.Base), Notifier: notifier })
+        this.Gate = new AutomationGate(new InMemoryAutomationPolicyRepository(), new InMemoryApprovalRepository(), () => new Date(), { Console: NotifyKit.Console, Links: new AutomationLinks(NotifyKit.Base), Notifier: notifier, NotifyLimit: limit })
         await this.Fixture.Start({ AllowedHosts: ['console.example'] }, { Automation: this.Gate, Problems: new ProblemMapper(err => this.Problems.push(err)) })
         this.Cookie = await this.Fixture.SignIn('agent:coordinator', ['ops'], { pragmatic_principal: 'service' })
         return this
@@ -184,6 +185,34 @@ describe('AppHost approval-queued notifier', () =>
         await NotifyKit.Within(1_000, notifier.Called())
         await NotifyKit.Settle()
         assert.equal((await kit.Fixture.Send('/api/sup', { Method: 'POST', Cookie: cookie, Json: { a: 2 } })).Status, 202)
+    })
+
+    it('runs at most MaxInFlight notifications at once: a further one is dropped and logged, the 202 unaffected', async () =>
+    {
+        const notifier = new RecordingNotifier('hang')
+        await kit.Start(notifier, { MaxInFlight: 2, DeadlineMs: 60_000 })
+        for (const n of [1, 2, 3])
+        {
+            assert.equal((await kit.Queue({ n })).Status, 202)
+        }
+        await NotifyKit.Settle()
+        assert.equal(notifier.Notices.length, 2)
+        assert.equal(kit.Problems.length, 1)
+        assert.match(String((kit.Problems[0] as Error).message), /dropped: notifications already in flight: 2/)
+    })
+
+    it('gives up on a notification that has not settled by the deadline: logged as timed out, its slot freed', async () =>
+    {
+        const notifier = new RecordingNotifier('hang')
+        await kit.Start(notifier, { MaxInFlight: 1, DeadlineMs: 100 })
+        assert.equal((await kit.Queue({ n: 1 })).Status, 202)
+        await NotifyKit.Within(1_000, notifier.Called())
+        await new Promise<void>(resolve => setTimeout(resolve, 250))
+        assert.equal(kit.Problems.length, 1)
+        assert.match(String((kit.Problems[0] as Error).message), /timed out after 100 ms/)
+        assert.equal((await kit.Queue({ n: 2 })).Status, 202)
+        await NotifyKit.Settle()
+        assert.equal(notifier.Notices.length, 2)
     })
 
     it('calls nothing and logs nothing without a notifier', async () =>

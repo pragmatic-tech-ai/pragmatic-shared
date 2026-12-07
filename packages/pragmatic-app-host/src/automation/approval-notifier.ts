@@ -35,6 +35,7 @@ export class ApprovalNotice
  */
 export interface IApprovalNotifier
 {
+    /** Must end its own work within the gate's NotifyLimit.DeadlineMs: the host frees the slot then, but cannot cancel it. */
     Queued(notice: ApprovalNotice): Promise<void>
 }
 
@@ -45,6 +46,7 @@ export class ApprovalNotifyError extends Error
     private static readonly ErrorName = 'ApprovalNotifyError'
     private static readonly Prefix = 'approval notifier failed for approval '
     private static readonly Separator = ': '
+    private static readonly NonErrorFailure = 'non-error failure'
 
     private constructor(message: string)
     {
@@ -55,7 +57,25 @@ export class ApprovalNotifyError extends Error
     public static Of(approvalId: string, failure: unknown): ApprovalNotifyError
     {
         const K = ApprovalNotifyError
-        const detail = failure instanceof Error ? failure.name + K.Separator + failure.message : String(failure)
-        return new ApprovalNotifyError(K.Prefix + approvalId + K.Separator + detail)
+        return new ApprovalNotifyError(K.Prefix + approvalId + K.Separator + K.Detail(failure))
+    }
+
+    /** An Error's name and message, a string as it is; anything else (whose rendering could throw or carry anything)
+     *  a fixed text. */
+    private static Detail(failure: unknown): string
+    {
+        const K = ApprovalNotifyError
+        try
+        {
+            if (failure instanceof Error)
+            {
+                return String(failure.name) + K.Separator + String(failure.message)
+            }
+            return typeof failure === 'string' ? failure : K.NonErrorFailure
+        }
+        catch
+        {
+            return K.NonErrorFailure
+        }
     }
 }

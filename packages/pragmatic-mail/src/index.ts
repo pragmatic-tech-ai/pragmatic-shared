@@ -1,6 +1,6 @@
 export { MailMessage } from './mail-message.js'
 export type { IMailSender } from './mail-sender.js'
-export { MailAddress } from './mail-address.js'
+export { MailAddress, MailSenderAddress } from './mail-address.js'
 export { SmtpSettings, SmtpTls } from './smtp-settings.js'
 export type { SmtpSettingsValues } from './smtp-settings.js'
 export { SmtpMailSender, SmtpSendError } from './smtp-mail-sender.js'

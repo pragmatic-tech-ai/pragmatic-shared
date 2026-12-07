@@ -39,6 +39,8 @@ describe('SmtpSettings', () =>
         assert.equal(settings.User, 'mailer@example.com')
         assert.equal(settings.From, 'Pragmatic <noreply@example.com>')
         assert.equal(settings.RevealPassword(), SettingsKit.Password)
+        assert.equal(settings.FromName, 'Pragmatic')
+        assert.equal(settings.FromAddress, 'noreply@example.com')
         assert.equal(settings.Ca, undefined)
     })
 
@@ -75,7 +77,7 @@ describe('SmtpSettings', () =>
             { Host: '' }, { Host: 'smtp example.com' }, { Host: 'smtp.example.com\r\nX' }, { Host: 'http://smtp.example.com' },
             { Port: 0 }, { Port: 65536 }, { Port: 25.5 }, { Port: '58x' }, { Port: '' },
             { User: '' }, { User: 'a\nb' },
-            { From: '' }, { From: 'not-an-address' }, { From: 'a@b' }, { From: 'x@example.com\r\nBcc: y@example.com' }, { From: 'Name <bad>' },
+            { From: '' }, { From: 'not-an-address' }, { From: 'a@b' }, { From: 'x@example.com\r\nBcc: y@example.com' }, { From: 'Name <bad>' }, { From: 'Ops: team <a@example.com>' }, { From: 'x@evil.example <a@example.com>' }, { From: 'a, b <a@example.com>' }, { From: 'a; b <a@example.com>' },
         ]
         for (const overrides of bad)
         {

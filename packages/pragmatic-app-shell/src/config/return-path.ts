@@ -10,7 +10,7 @@ export class ReturnPath
     private static readonly MaxLength = 2048
     private static readonly Slash = '/'
     private static readonly Base = 'https://return-path.invalid'
-    private static readonly Forbidden = /[\#\s\u0000-\u001f\u007f]|%2f|%5c|%2e/i
+    private static readonly Forbidden = /[\\#\s\u0000-\u001f\u007f]|%2f|%5c|%2e/i
 
     public static IsPlain(raw: string): boolean
     {

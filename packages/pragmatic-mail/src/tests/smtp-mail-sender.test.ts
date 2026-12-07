@@ -137,7 +137,7 @@ describe('SmtpMailSender', () =>
     {
         const server = await SenderKit.Start(FakeSmtpMode.Silent)
         const started = Date.now()
-        const err = await new SmtpMailSender(SenderKit.Settings(server.Port, SmtpTls.StartTls), { ConnectionTimeoutMs: 300, GreetingTimeoutMs: 300, SocketTimeoutMs: 300 }).Send(SenderKit.Message()).then(() => undefined, (e: unknown) => e)
+        const err = await new SmtpMailSender(SenderKit.Settings(server.Port, SmtpTls.StartTls), { ConnectionTimeoutMs: 300, GreetingTimeoutMs: 300, SocketTimeoutMs: 300, SendTimeoutMs: 5_000 }).Send(SenderKit.Message()).then(() => undefined, (e: unknown) => e)
         SenderKit.AssertScrubbed(err)
         assert.ok(Date.now() - started < 5_000)
     })
@@ -151,9 +151,82 @@ describe('SmtpMailSender', () =>
         }
     })
 
-    it('defaults its connection and greeting timeouts to 10 s', () =>
+    it('bounds the whole send by its deadline, whatever the connection timeouts', async () =>
+    {
+        const server = await SenderKit.Start(FakeSmtpMode.Silent)
+        const started = Date.now()
+        const err = await new SmtpMailSender(SenderKit.Settings(server.Port, SmtpTls.StartTls), { ConnectionTimeoutMs: 10_000, GreetingTimeoutMs: 10_000, SocketTimeoutMs: 10_000, SendTimeoutMs: 300 }).Send(SenderKit.Message()).then(() => undefined, (e: unknown) => e)
+        SenderKit.AssertScrubbed(err)
+        assert.match((err as Error).message, /ETIMEDOUT: the send did not finish within 300 ms/)
+        assert.ok(Date.now() - started < 3_000)
+    })
+
+    it('aborts a send to a relay that trickles its replies at the deadline, closing the connection', async () =>
+    {
+        const server = await SenderKit.Start(FakeSmtpMode.Trickle)
+        const started = Date.now()
+        const err = await new SmtpMailSender(SenderKit.Settings(server.Port, SmtpTls.StartTls), { ConnectionTimeoutMs: 10_000, GreetingTimeoutMs: 10_000, SocketTimeoutMs: 10_000, SendTimeoutMs: 500 }).Send(SenderKit.Message()).then(() => undefined, (e: unknown) => e)
+        SenderKit.AssertScrubbed(err)
+        assert.match((err as Error).message, /ETIMEDOUT: the send did not finish within 500 ms/)
+        assert.ok(Date.now() - started < 3_000)
+        const closedBy = Date.now() + 2_000
+        while (server.Closed === 0 && Date.now() < closedBy)
+        {
+            await new Promise<void>(resolve => setTimeout(resolve, 20))
+        }
+        assert.equal(server.Closed, 1, 'the client closed its connection when the deadline aborted the send')
+    })
+
+    it('fails when every recipient is refused, without the addresses or the server reply in the error', async () =>
+    {
+        const server = await SenderKit.Start(FakeSmtpMode.Implicit)
+        server.Refused.add('owner@example.com')
+        server.Refused.add('ops@example.com')
+        const err = await new SmtpMailSender(SenderKit.Settings(server.Port, SmtpTls.Implicit)).Send(SenderKit.Message()).then(() => undefined, (e: unknown) => e)
+        SenderKit.AssertScrubbed(err)
+        const text = (err as Error).message
+        for (const absent of ['owner@example.com', 'ops@example.com', 'noreply@example.com', 'Recipient address rejected', String.fromCharCode(13), String.fromCharCode(10)])
+        {
+            assert.ok(!text.includes(absent), text)
+        }
+        assert.match(text, /^EENVELOPE: RCPT answered 550$/)
+        assert.equal(server.Messages.length, 0)
+    })
+
+    it('fails when some recipients are refused, naming only the count', async () =>
+    {
+        const server = await SenderKit.Start(FakeSmtpMode.Implicit)
+        server.Refused.add('ops@example.com')
+        const err = await new SmtpMailSender(SenderKit.Settings(server.Port, SmtpTls.Implicit)).Send(SenderKit.Message()).then(() => undefined, (e: unknown) => e)
+        SenderKit.AssertScrubbed(err)
+        assert.equal((err as Error).message, 'EENVELOPE: recipients refused: 1 of 2')
+        assert.deepEqual(server.Messages.map(m => m.To), [['owner@example.com']])
+    })
+
+    it('sends to an IP-address host without a server name (no SNI deprecation warning)', async () =>
+    {
+        const warnings: string[] = []
+        const onWarning = (warning: Error & { code?: string }): void => { warnings.push(String(warning.code)) }
+        process.on('warning', onWarning)
+        try
+        {
+            const server = await SenderKit.Start(FakeSmtpMode.Implicit)
+            const settings = SmtpSettings.FromValues({ Host: '127.0.0.1', Port: server.Port, Tls: SmtpTls.Implicit, User: SenderKit.User, PasswordFile: join(SenderKit.Folder, 'password'), From: 'noreply@example.com', CaFile: FakeSmtpTls.CertFile })
+            await new SmtpMailSender(settings).Send(SenderKit.Message())
+            await new Promise<void>(resolve => setImmediate(resolve))
+            assert.equal(server.Messages.length, 1)
+            assert.ok(!warnings.includes('DEP0123'), warnings.join(','))
+        }
+        finally
+        {
+            process.off('warning', onWarning)
+        }
+    })
+
+    it('defaults its connection and greeting timeouts to 10 s and the whole send to 60 s', () =>
     {
         assert.equal(SmtpMailSender.DefaultTimeouts.ConnectionTimeoutMs, 10_000)
         assert.equal(SmtpMailSender.DefaultTimeouts.GreetingTimeoutMs, 10_000)
+        assert.equal(SmtpMailSender.DefaultTimeouts.SendTimeoutMs, 60_000)
     })
 })

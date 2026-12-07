@@ -87,7 +87,7 @@ describe('AppSessionClient', () =>
     it('never sends a fragment, an off-origin or a host-refused return: it begins without one', () =>
     {
         const page = new FakePage()
-        for (const returnTo of ['/?approval=abc#x', '#x', 'https://evil.com/', '//evil.com/', '/\\evil.com', 'javascript:alert(1)', '/a%2fb?approval=abc', '/../x', '', '/a b'])
+        for (const returnTo of ['/?approval=abc#x', '#x', 'https://evil.com/', '//evil.com/', '/\\evil.com', '/a?x=\\', '/?approval=a\\b', 'javascript:alert(1)', '/a%2fb?approval=abc', '/../x', '', '/a b'])
         {
             Kit.Client(new FetchStub()).BeginOidcSignIn(page, returnTo)
         }

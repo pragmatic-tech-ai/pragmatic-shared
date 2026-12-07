@@ -1,10 +1,15 @@
+import { isIP } from 'node:net'
 import nodemailer from 'nodemailer'
 import type { MailMessage } from './mail-message.js'
 import type { IMailSender } from './mail-sender.js'
 import { SmtpSettings, SmtpTls } from './smtp-settings.js'
 
-/** A failed send: `<name>: <message>` of the transport's error, scrubbed of the password and the user (plain and
- *  base64, the AUTH forms). The transport's error is not attached (no cause): its fields can hold the server's reply. */
+/**
+ * A failed send. Its message names the failure without the server's free-text reply (which can echo recipients):
+ * for a refused SMTP command the error code, the command verb and the reply code; for a local or network failure the
+ * error code and the local message. Either way scrubbed of the password, the user (plain and base64, the AUTH forms),
+ * the recipients and the sender, and kept to one line. The transport's error is not attached (no cause).
+ */
 export class SmtpSendError extends Error
 {
     private static readonly ErrorName = 'SmtpSendError'
@@ -16,7 +21,7 @@ export class SmtpSendError extends Error
     }
 }
 
-/** The connection bounds of one send. */
+/** The bounds of one send. */
 export interface SmtpTimeouts
 {
     /** To establish the TCP (and, for implicit TLS, the TLS) connection. */
@@ -25,34 +30,61 @@ export interface SmtpTimeouts
     GreetingTimeoutMs: number
     /** Of inactivity on an established connection (a server that stalls mid-dialogue). */
     SocketTimeoutMs: number
+    /** Of the whole send, however the server paces it (a server that trickles a byte at a time). */
+    SendTimeoutMs: number
+}
+
+/** The fields of a nodemailer error the sender reads; the free-text `response` and the `rejected` addresses never. */
+interface TransportFailure
+{
+    name?: unknown
+    message?: unknown
+    code?: unknown
+    command?: unknown
+    responseCode?: unknown
 }
 
 /**
  * Sends plain-text mail over SMTP with nodemailer: implicit TLS or mandatory STARTTLS (never plaintext; a server that
  * does not offer STARTTLS fails before AUTH), certificate verification on (the system roots plus the settings' CA),
  * TLS 1.2 at least, AUTH with the user and the secret-file password, no file or URL access, no transport logging. One
- * connection per send, bounded by the timeouts (connection and greeting 10 s each by default). Every failure rejects
- * as an SmtpSendError that carries neither the password nor the user.
+ * connection per send, bounded by the timeouts (connection and greeting 10 s each, inactivity 30 s, the whole send
+ * 60 s by default). A send that any recipient refuses fails (the count, never the addresses). Every failure rejects
+ * as an SmtpSendError.
  */
 export class SmtpMailSender implements IMailSender
 {
-    public static readonly DefaultTimeouts: Readonly<SmtpTimeouts> = Object.freeze({ ConnectionTimeoutMs: 10_000, GreetingTimeoutMs: 10_000, SocketTimeoutMs: 30_000 })
+    public static readonly DefaultTimeouts: Readonly<SmtpTimeouts> = Object.freeze({ ConnectionTimeoutMs: 10_000, GreetingTimeoutMs: 10_000, SocketTimeoutMs: 30_000, SendTimeoutMs: 60_000 })
 
     private static readonly MinTlsVersion = 'TLSv1.2'
     private static readonly Redacted = '[redacted]'
     private static readonly Base64 = 'base64'
     private static readonly Nul = '\u0000'
-    private static readonly NameSeparator = ': '
-    private static readonly UnknownFailure = 'unknown failure'
+    private static readonly Space = ' '
+    private static readonly LineBreaks = /[\r\n]+/g
+    private static readonly RegExpSpecials = /[.*+?^${}()|[\]\\]/g
+    private static readonly RegExpEscaped = '\\$&'
+    private static readonly AllIgnoreCase = 'gi'
+    private static readonly CodeSeparator = ': '
+    private static readonly CommandReply = ' answered '
+    private static readonly UnknownFailure = 'Error: unknown failure'
+    private static readonly TimedOutMessage = 'ETIMEDOUT: the send did not finish within '
+    private static readonly MillisecondsSuffix = ' ms'
+    private static readonly RejectedMessage = 'EENVELOPE: recipients refused: '
+    private static readonly RejectedOf = ' of '
 
     // ES private fields: the transport's options hold the password, so neither may surface in util.inspect.
     readonly #transport: ReturnType<typeof nodemailer.createTransport>
     readonly #settings: SmtpSettings
+    readonly #sendTimeoutMs: number
 
     public constructor(settings: SmtpSettings, timeouts: SmtpTimeouts = SmtpMailSender.DefaultTimeouts)
     {
         this.#settings = settings
-        const tlsOptions = { minVersion: SmtpMailSender.MinTlsVersion, rejectUnauthorized: true, servername: settings.Host } as const
+        this.#sendTimeoutMs = timeouts.SendTimeoutMs
+        // SNI only for a host name: Node refuses an IP address as a server name (DEP0123).
+        const servername = isIP(settings.Host) === 0 ? settings.Host : undefined
+        const tlsOptions = { minVersion: SmtpMailSender.MinTlsVersion, rejectUnauthorized: true, servername } as const
         this.#transport = nodemailer.createTransport({
             host: settings.Host,
             port: settings.Port,
@@ -73,37 +105,70 @@ export class SmtpMailSender implements IMailSender
 
     public async Send(message: MailMessage): Promise<void>
     {
+        const K = SmtpMailSender
+        const settings = this.#settings
+        const from = settings.FromName === undefined ? settings.FromAddress : { name: settings.FromName, address: settings.FromAddress }
+        // The deadline aborts the send itself: nodemailer closes the connection on abort, so a server that trickles
+        // its replies cannot keep a socket open past SendTimeoutMs.
+        const abort = new AbortController()
+        const timer = setTimeout(() => abort.abort(), this.#sendTimeoutMs)
+        let info: { rejected?: unknown }
         try
         {
-            await this.#transport.sendMail({
-                from: this.#settings.From,
-                envelope: { from: this.#settings.FromAddress, to: [...message.To] },
+            info = await this.#transport.sendMail({
+                from,
+                envelope: { from: settings.FromAddress, to: [...message.To] },
                 to: [...message.To],
                 subject: message.Subject,
                 text: message.Text,
-            })
+                signal: abort.signal,
+            }) as { rejected?: unknown }
         }
         catch (err)
         {
-            throw new SmtpSendError(this.Scrub(SmtpMailSender.Describe(err)))
+            if (abort.signal.aborted)
+            {
+                throw new SmtpSendError(K.TimedOutMessage + this.#sendTimeoutMs + K.MillisecondsSuffix)
+            }
+            throw new SmtpSendError(this.Scrub(K.Describe(err), message))
+        }
+        finally
+        {
+            clearTimeout(timer)
+        }
+        const rejected = Array.isArray(info.rejected) ? info.rejected.length : 0
+        if (rejected > 0)
+        {
+            throw new SmtpSendError(K.RejectedMessage + rejected + K.RejectedOf + message.To.length)
         }
     }
 
+    /** The failure without the server's free text: code, command and reply code for a refused command; code and the
+     *  local message otherwise. */
     private static Describe(failure: unknown): string
     {
-        if (failure instanceof Error)
+        const K = SmtpMailSender
+        if (!(failure instanceof Error))
         {
-            return failure.name + SmtpMailSender.NameSeparator + failure.message
+            return K.UnknownFailure
         }
-        return SmtpMailSender.UnknownFailure
+        const fields = failure as TransportFailure
+        const code = typeof fields.code === 'string' ? fields.code : failure.name
+        if (typeof fields.responseCode === 'number')
+        {
+            const command = typeof fields.command === 'string' ? fields.command.split(K.Space)[0] : ''
+            return code + K.CodeSeparator + command + K.CommandReply + fields.responseCode
+        }
+        return code + K.CodeSeparator + failure.message
     }
 
-    /** Removes the password and the user, in the forms an SMTP dialogue carries them (plain, base64, AUTH PLAIN). */
-    private Scrub(text: string): string
+    /** Removes the password, the user (plain, base64, AUTH PLAIN), the recipients and the sender; one line. */
+    private Scrub(text: string, message: MailMessage): string
     {
         const K = SmtpMailSender
-        const password = this.#settings.RevealPassword()
-        const user = this.#settings.User
+        const settings = this.#settings
+        const password = settings.RevealPassword()
+        const user = settings.User
         const secrets = [
             Buffer.from(K.Nul + user + K.Nul + password).toString(K.Base64),
             Buffer.from(user + K.Nul + password).toString(K.Base64),
@@ -111,11 +176,13 @@ export class SmtpMailSender implements IMailSender
             Buffer.from(user).toString(K.Base64),
             password,
             user,
+            ...message.To,
+            settings.FromAddress,
         ]
-        let scrubbed = text
-        for (const secret of secrets)
+        let scrubbed = text.replace(K.LineBreaks, K.Space)
+        for (const secret of secrets.filter(candidate => candidate.length > 0))
         {
-            scrubbed = scrubbed.split(secret).join(K.Redacted)
+            scrubbed = scrubbed.replace(new RegExp(secret.replace(K.RegExpSpecials, K.RegExpEscaped), K.AllIgnoreCase), K.Redacted)
         }
         return scrubbed
     }

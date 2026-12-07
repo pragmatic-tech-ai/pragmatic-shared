@@ -30,11 +30,18 @@ const sender = new SmtpMailSender(settings)
 - **No plaintext SMTP.** `Tls` is `implicit` (TLS from the first byte) or `starttls` (mandatory: a server that does not
   offer STARTTLS fails before AUTH). Certificates are verified (system roots plus `CaFile`), TLS 1.2 at least.
 - Every field is validated: a host name or IPv4 address, a port 1–65535, a single-line user, a `From` that is an
-  address or `Name <address>`.
+  address or `Name <address>` with a plain name (no quotes, brackets, `:`, `;`, `,` or `@`), sent as a structured
+  address so it is quoted correctly.
 - One connection per send. Connection and greeting time out after 10 s each, an idle established connection after
-  30 s. File and URL access are disabled in the transport.
-- A failure rejects as `SmtpSendError` (`<name>: <message>` of the transport's error) scrubbed of the password and the
-  user (plain and base64); the transport's error object is not attached.
+  30 s, the whole send after 60 s however the server paces it (the deadline aborts the send, which closes the
+  connection, well inside the host's 120 s notification deadline). File and URL access are disabled in the transport; no
+  SNI is sent for an IP-address host.
+- A send that any recipient refuses fails (all refused, or `recipients refused: <n> of <m>`), so a dead address is
+  logged rather than silently skipped.
+- A failure rejects as `SmtpSendError`. Its message never carries the server's free-text reply (which can echo
+  recipients): for a refused command it is the error code, the command verb and the reply code (e.g.
+  `EAUTH: AUTH answered 535`), otherwise the error code and the local message. It is one line, scrubbed of the
+  password, the user (plain and base64), the recipients and the sender; the transport's error object is not attached.
 
 `MailMessage` is plain text only (no HTML): plain recipient addresses, a one-line subject, the text. `IMailSender` is
 the seam (`Send(message)`).
