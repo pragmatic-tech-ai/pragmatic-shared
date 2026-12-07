@@ -30,6 +30,8 @@ export { ApprovalNotice, ApprovalNotifyError } from './automation/approval-notif
 export type { IApprovalNotifier } from './automation/approval-notifier.js'
 export { RouteCatalogue } from './automation/route-catalogue.js'
 export type { CatalogueEntry } from './automation/route-catalogue.js'
+export { RouteRoleActionCatalogue, RoleRef, RoleRequirementKind } from './automation/role-action-catalogue.js'
+export type { IRoleActionCatalogue, RoleActionSet } from './automation/role-action-catalogue.js'
 export { AutomationPrincipal } from './automation/automation-principal.js'
 
 export { MuralBundle } from './bundle/mural-bundle.js'
