@@ -1,0 +1,42 @@
+{
+  "name": "@pragmatic-tech-ai/pragmatic-mail",
+  "version": "0.38.0",
+  "license": "Apache-2.0",
+  "description": "Outbound mail for the Pragmatic consoles: a generic SMTP sender (implicit TLS or STARTTLS, password from a secret file) and the approval mail notifier for pragmatic-app-host's approval-queued seam.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pragmatic-tech-ai/pragmatic-shared.git",
+    "directory": "packages/pragmatic-mail"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pragmatic-tech-ai/pragmatic-app-host": "0.38.0",
+    "nodemailer": "^10.6.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "tsx": "^4.0.0",
+    "typescript": "^5.5.0"
+  }
+}
