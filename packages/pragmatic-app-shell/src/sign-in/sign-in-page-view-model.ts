@@ -8,7 +8,9 @@ import { SignInMethod } from '../config/sign-in-method.js'
 export interface ISignInClient
 {
     PasswordLogin(email: string, password: string): Promise<void>
-    BeginOidcSignIn(navigator: IPageNavigator): void
+    /** `returnTo`: where the completed sign-in should land (a deep link's return path); the client drops one the host
+     *  would refuse. */
+    BeginOidcSignIn(navigator: IPageNavigator, returnTo?: string): void
 }
 
 /** The page the sign-in view model drives: reload after a password sign-in, navigate for OIDC. */
@@ -47,7 +49,8 @@ export class SignInPageViewModel extends Observable
     private readonly submitKeyCommand: RelayCommand
     private readonly retryCommand: RelayCommand
 
-    public constructor(private readonly config: AppShellConfig, private readonly client: ISignInClient, private readonly page: ISignInPage)
+    /** `returnTo` is the page's deep-link return path (DeepLink.ReturnPath), carried by Sign in and Try again. */
+    public constructor(private readonly config: AppShellConfig, private readonly client: ISignInClient, private readonly page: ISignInPage, private readonly returnTo: string | undefined = undefined)
     {
         super()
         this.signInCommand = new RelayCommand(() => this.SignIn(), () => !this.isBusy && this.OffersOidc, { Text: SignInPageViewModel.SignInText })
@@ -189,7 +192,7 @@ export class SignInPageViewModel extends Observable
         }
         this.SetErrorText(SignInPageViewModel.NoText)
         this.SetBusy(true)
-        this.client.BeginOidcSignIn(this.page)
+        this.client.BeginOidcSignIn(this.page, this.returnTo)
     }
 
     private Retry(): void

@@ -34,6 +34,15 @@ the clients ledger), speaking the routes of `@pragmatic-tech-ai/pragmatic-app-ho
   base path; its path must match the host's `PostLogoutRedirectUri`, where the IdP returns a signed-out browser; a
   trailing slash, a query and a fragment are ignored) it mounts the sign-in page without probing the session or
   redirecting to the IdP (`BootOutcome.SignedOut`; with `?sign_in=failed` it says the sign-in failed instead).
+- Approval deep links: `AppShellConfig.DeepLinkOf(search)` reads `?approval=<id>` (the console link app-host's
+  `AutomationLinks` builds) as a `DeepLink` only when its one value has the approval id shape
+  (`^[A-Za-z0-9_-]{1,128}$`); anything else is ignored. Without a session the boot carries it through the OIDC sign-in:
+  `BeginOidcSignIn(navigator, returnTo?)` sends the page path with only `?approval=<id>` as the begin's `return`, and
+  only when it is an own-origin path without a fragment that the host's `ReturnPathPolicy` admits as plain (the
+  shell's `ReturnPath` copy, kept in step by a parity test); the host lands there when the console lists the path
+  under its `OidcLoginEndpoint` `ReturnPaths`. The sign-in page's Sign in and Try again carry it too. With a session
+  the boot hands the link to the portal as the fourth argument of `IShellApplications.StartShell` (also
+  `AppShellBoot.DeepLink`); the portal opens that approval, and approving still needs the signed-in resolver.
 - App-level helpers: `OptionViewModel` (a ComboBox choice), `NameConfirmDialogViewModel` (type the name to confirm;
   optional reason; the application overrides `IsPermitted`), `LiveUpdateBridge` (an application derives one naming
   its section type and what a section does with a live update).

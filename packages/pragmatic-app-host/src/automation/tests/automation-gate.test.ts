@@ -11,6 +11,7 @@ import { InMemoryApprovalRepository } from '../approval-repository.js'
 import { ApprovalStatus } from '../approval.js'
 import { AutomationGate, GateConflictReason, GateDecisionKind, GateRefuseReason } from '../automation-gate.js'
 import type { GateDecision, GateInput } from '../automation-gate.js'
+import { AutomationLinks } from '../automation-links.js'
 
 class Fixture
 {
@@ -277,5 +278,14 @@ describe('AutomationGate', () =>
         assert.equal(results.filter(r => r.Kind === GateDecisionKind.Run).length, 1)
         const loser = results.find(r => r.Kind !== GateDecisionKind.Run)!
         Check.Conflict(loser, GateConflictReason.Used)
+    })
+    test('exposes the links it was given (one source for the host and the endpoint), none with the 0.38 positional shape', () =>
+    {
+        const links = new AutomationLinks('https://admin.example.com')
+        const policies = new InMemoryAutomationPolicyRepository()
+        const approvals = new InMemoryApprovalRepository()
+        assert.equal(new AutomationGate(policies, approvals, () => Fixture.Now, { Links: links }).Links, links)
+        assert.equal(new AutomationGate(policies, approvals).Links, undefined)
+        assert.equal(new AutomationGate(policies, approvals, () => Fixture.Now).Links, undefined)
     })
 })

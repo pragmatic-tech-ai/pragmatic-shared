@@ -89,6 +89,28 @@ else is a generic 500).
 - `SessionEndpoint` (an optional `SignOut` destination, `ISignOutDestination`, makes its logout answer `{ redirect }`;
   `Log` reports failed revocations), `WsTicketEndpoint`.
 - `AuditTrail` over `IAuditRepository`.
+- Automation (agentic identities): `AutomationGate` decides a service principal's governed mutation (run, refuse,
+  queue for approval with a 202, or redeem an approved, single-use approval named by the `pragmatic-approval` header)
+  from the route catalogue's ceilings and the runtime `AutomationPolicy`; `AutomationEndpoint` serves the catalogue,
+  the policy and the approval queue under `/api/automation`. Its options object
+  (`new AutomationGate(policies, approvals, clock?, { Console, Links, Notifier })`) adds:
+  - **The approval link.** `AutomationLinks(base)` builds `<base>/?approval=<encoded id>` from the console's absolute
+    https base (http only on loopback; no query, fragment or credentials). With it the 202's `approval` and every
+    approval view carry `link`. The link carries no authority: approving needs a human resolver session.
+  - **The own-approvals list.** `GET /api/automation/approvals[?status=]` answers a service principal only the
+    approvals it submitted (same status filter, at most 200); a human needs the Resolver role (403 otherwise) and sees
+    all.
+  - **The notifier seam.** `IApprovalNotifier.Queued(ApprovalNotice)` is told about each new approval (never an
+    identical re-send that finds the pending one). The notice holds the approval and action ids, the principal, the
+    submitted and expiry times, the link and the console, never the preview, method, path or body. The host calls it
+    after the 202 is written and never waits for it (nor does `Close`); a failure is logged through `Problems`
+    (`ProblemMapper.Log`) as an `ApprovalNotifyError` with the approval id and the error's name and message only.
+    `NotifyLimit` bounds the work (default 16 at once, each given up after 120 s): a notification beyond the limit is
+    dropped and logged, one past its deadline is logged as timed out and frees its slot. The host cannot cancel a
+    notifier, so an `IApprovalNotifier` must end its own work within `DeadlineMs` (pragmatic-mail's sender aborts its
+    send, closing the connection, after 60 s); otherwise work freed from its slot keeps running past the cap. A
+    Notifier needs the gate's `Console`, which must be the endpoint's. App-host defines only the seam: the mail
+    notifier lives in `pragmatic-mail`, which depends on app-host, never the other way.
 
 Every repository has an in-memory implementation (tests) and a Postgres one (`Sql*Repository.Open(session)`, its
 schema applied by `SqlMigrationRunner`: modules `app_host.sessions`, `app_host.audit`, `app_host.ws_tickets`,

@@ -24,6 +24,8 @@ import { RouteCatalogue } from '../automation/route-catalogue.js'
 import { GateDecisionKind } from '../automation/automation-gate.js'
 import type { AutomationGate, GateDecision } from '../automation/automation-gate.js'
 import { ApprovalStatus } from '../automation/approval.js'
+import type { Approval } from '../automation/approval.js'
+import { ApprovalNotifyError } from '../automation/approval-notifier.js'
 import { AuditEntry } from '../audit/audit-entry.js'
 import type { AuditTrail } from '../audit/audit-trail.js'
 import type { SessionGate } from '../session/session-gate.js'
@@ -87,6 +89,7 @@ export class AppHost
     private static readonly IdField = 'id'
     private static readonly StatusField = 'status'
     private static readonly ExpiresAtField = 'expiresAt'
+    private static readonly LinkField = 'link'
     private static readonly ApprovalConflictError = 'approval_conflict'
     private static readonly ApprovalHeader = 'pragmatic-approval'
     private static readonly NoteApproval = 'approval '
@@ -120,6 +123,9 @@ export class AppHost
     private static readonly DenialLockoutMs = 60_000
     private static readonly DenialLimiterName = 'denials'
     private static readonly LogPrefix = '[app-host]'
+    private static readonly NotifyDroppedReason = 'dropped: notifications already in flight: '
+    private static readonly NotifyTimedOutReason = 'timed out after '
+    private static readonly NotifyMillisecondsSuffix = ' ms'
 
     private readonly health = new HealthEndpoint()
     private readonly origins: OriginGuard
@@ -131,6 +137,7 @@ export class AppHost
     private readonly wss: WebSocketServer
     private server: Server | undefined
     private ready = true
+    private notificationsInFlight = 0
 
     public constructor(private readonly config: AppHostConfig, private readonly modules: AppHostModules)
     {
@@ -428,13 +435,78 @@ export class AppHost
         else if (decision.Kind === GateDecisionKind.Queued)
         {
             const approval = decision.Approval
-            JsonApi.WriteJson(res, AppHost.StatusAccepted, { [AppHost.ApprovalField]: { [AppHost.IdField]: approval.Id, [AppHost.StatusField]: ApprovalStatus.Pending, [AppHost.AutomationActionField]: approval.ActionId, [AppHost.ExpiresAtField]: approval.ExpiresAt.toISOString() } })
+            // An absent link drops from the JSON (no gate links: no link field).
+            const link = this.modules.Automation?.LinkFor(approval)
+            JsonApi.WriteJson(res, AppHost.StatusAccepted, { [AppHost.ApprovalField]: { [AppHost.IdField]: approval.Id, [AppHost.StatusField]: ApprovalStatus.Pending, [AppHost.AutomationActionField]: approval.ActionId, [AppHost.ExpiresAtField]: approval.ExpiresAt.toISOString(), [AppHost.LinkField]: link } })
+            if (!decision.Existing)
+            {
+                this.NotifyQueued(approval)
+            }
             await this.Record(actor, method, path, AppHost.StatusAccepted, AppHost.QueuedNote(approval.Id))
         }
         else if (decision.Kind === GateDecisionKind.Conflict)
         {
             JsonApi.WriteJson(res, AppHost.StatusConflict, { [AppHost.ErrorField]: AppHost.ApprovalConflictError, [AppHost.ReasonField]: decision.Reason })
             await this.Record(actor, method, path, AppHost.StatusConflict, AppHost.ConflictNote(approvalId, decision.Reason))
+        }
+    }
+
+    /** Tells the gate's notifier about a new approval, fire-and-forget: scheduled after the 202 was written, never
+     *  awaited by the response path (nor by Close), and a failure (thrown or rejected) is logged through Problems as
+     *  an ApprovalNotifyError (the approval id, the failure's name and message), never failing the request. Bounded:
+     *  at most the gate's NotifyLimit.MaxInFlight notifications run at once (a further one is dropped and logged), and
+     *  one that has not settled after NotifyLimit.DeadlineMs is logged as timed out and frees its slot. */
+    private NotifyQueued(approval: Approval): void
+    {
+        const gate = this.modules.Automation
+        const notifier = gate?.Notifier
+        if (gate === undefined || notifier === undefined)
+        {
+            return
+        }
+        const limit = gate.NotifyLimit
+        if (this.notificationsInFlight >= limit.MaxInFlight)
+        {
+            this.NoteNotifyFailure(approval.Id, AppHost.NotifyDroppedReason + limit.MaxInFlight)
+            return
+        }
+        this.notificationsInFlight++
+        let open = true
+        let timer: NodeJS.Timeout | undefined
+        const settle = (failed: boolean, failure: unknown): void =>
+        {
+            if (!open)
+            {
+                return
+            }
+            open = false
+            clearTimeout(timer)
+            this.notificationsInFlight--
+            if (failed)
+            {
+                this.NoteNotifyFailure(approval.Id, failure)
+            }
+        }
+        timer = setTimeout(() => settle(true, AppHost.NotifyTimedOutReason + limit.DeadlineMs + AppHost.NotifyMillisecondsSuffix), limit.DeadlineMs)
+        timer.unref()
+        setImmediate(() =>
+        {
+            Promise.resolve()
+                .then(() => notifier.Queued(gate.NoticeFor(approval)))
+                .then(() => settle(false, undefined), (err: unknown) => settle(true, err))
+        })
+    }
+
+    /** Logs a failed notification; a log sink that throws too is swallowed, so a notification can never crash the host. */
+    private NoteNotifyFailure(approvalId: string, failure: unknown): void
+    {
+        try
+        {
+            this.problems.Log(ApprovalNotifyError.Of(approvalId, failure))
+        }
+        catch
+        {
+            // Nothing is left to tell: the request was answered long ago.
         }
     }
 

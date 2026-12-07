@@ -2,6 +2,7 @@ import type { AutomationGate } from '../automation/automation-gate.js'
 import { AutomationCeiling } from '../automation/automation-ceiling.js'
 import { AutomationPolicy, AutomationPolicyRules } from '../automation/automation-policy.js'
 import { ApprovalStatus } from '../automation/approval.js'
+import type { Approval } from '../automation/approval.js'
 import { AutomationPrincipal } from '../automation/automation-principal.js'
 import { RouteCatalogue } from '../automation/route-catalogue.js'
 import { AuthorizationOutcome, ClaimsAuthorizer } from '../authz/claims-authorizer.js'
@@ -76,11 +77,19 @@ export class AutomationEndpoint
     private static readonly ApprovalNotePrefix = 'approval '
     private static readonly ApprovedNoteSuffix = ' approved'
     private static readonly RefusedNoteSuffix = ' refused'
+    private static readonly ConsoleMismatchMessage = 'AutomationEndpoint: the gate notices name console '
+    private static readonly ConsoleMismatchInfix = ', the endpoint serves console '
 
     private readonly resolverAuthorizer = new ClaimsAuthorizer()
 
     public constructor(public readonly Gate: AutomationGate, private readonly options: AutomationEndpointOptions)
     {
+        // The gate's notices name the console (AutomationGateOptions.Console): it must be this endpoint's, or a mail
+        // would point the owner at the wrong console.
+        if (Gate.Console !== undefined && Gate.Console !== options.Console)
+        {
+            throw new Error(AutomationEndpoint.ConsoleMismatchMessage + Gate.Console + AutomationEndpoint.ConsoleMismatchInfix + options.Console)
+        }
     }
 
     public Register(table: RouteTable, prefix: string = AutomationEndpoint.DefaultPrefix): void
@@ -92,7 +101,7 @@ export class AutomationEndpoint
             .Add({ Method: HttpMethod.Get, Pattern: prefix + K.ActionsPath, Auth: RouteAuth.Session, Role: ClaimsAuthorizer.AnySignedIn, Handler: ctx => this.Actions(ctx, table) })
             .Add({ Method: HttpMethod.Get, Pattern: prefix + K.PolicyPath, Auth: RouteAuth.Session, Role: resolver.Role, AppRole: resolver.AppRole, Handler: ctx => this.GetPolicy(ctx) })
             .Add({ Method: HttpMethod.Put, Pattern: prefix + K.PolicyPath, Auth: RouteAuth.Session, Role: resolver.Role, AppRole: resolver.AppRole, ActionId: id(K.PolicySetVerb), Ceiling: AutomationCeiling.None, Handler: ctx => this.PutPolicy(ctx, table) })
-            .Add({ Method: HttpMethod.Get, Pattern: prefix + K.ApprovalsPath, Auth: RouteAuth.Session, Role: resolver.Role, AppRole: resolver.AppRole, Handler: ctx => this.ListApprovals(ctx) })
+            .Add({ Method: HttpMethod.Get, Pattern: prefix + K.ApprovalsPath, Auth: RouteAuth.Session, Role: ClaimsAuthorizer.AnySignedIn, Handler: ctx => this.ListApprovals(ctx) })
             .Add({ Method: HttpMethod.Get, Pattern: prefix + K.ApprovalPath, Auth: RouteAuth.Session, Role: ClaimsAuthorizer.AnySignedIn, Handler: ctx => this.GetApproval(ctx) })
             .Add({ Method: HttpMethod.Post, Pattern: prefix + K.ApprovePath, Auth: RouteAuth.Session, Role: resolver.Role, AppRole: resolver.AppRole, ActionId: id(K.ApproveVerb), Ceiling: AutomationCeiling.None, Handler: ctx => this.Approve(ctx) })
             .Add({ Method: HttpMethod.Post, Pattern: prefix + K.RefusePath, Auth: RouteAuth.Session, Role: resolver.Role, AppRole: resolver.AppRole, ActionId: id(K.RefuseVerb), Ceiling: AutomationCeiling.None, Handler: ctx => this.Refuse(ctx) })
@@ -161,13 +170,31 @@ export class AutomationEndpoint
         ctx.WriteJson(K.StatusOk, policy.ToJson())
     }
 
+    /** A service principal sees only the approvals it submitted; a human needs the Resolver role and sees all. */
     private async ListApprovals(ctx: RequestContext): Promise<void>
     {
         const K = AutomationEndpoint
+        const session = ctx.RequireSession()
+        let principal: string | undefined
+        if (AutomationPrincipal.IsService(session))
+        {
+            principal = AutomationPrincipal.IdOf(session)
+        }
+        else if (!this.IsResolver(session))
+        {
+            ctx.WriteJson(K.StatusForbidden, { [K.ErrorField]: K.ForbiddenError })
+            return
+        }
         const status = K.ParseStatus(ctx.Query.get(K.StatusQuery))
         const now = this.Gate.Clock()
-        const list = await this.Gate.Approvals.List(status, now, K.ListLimit)
-        ctx.WriteJson(K.StatusOk, { [K.ApprovalsField]: list.map(a => a.ToView(now)) })
+        const list = await this.Gate.Approvals.List(status, now, K.ListLimit, principal)
+        ctx.WriteJson(K.StatusOk, { [K.ApprovalsField]: list.map(a => this.View(a, now)) })
+    }
+
+    /** The approval's view with its console link (when the gate has links). */
+    private View(approval: Approval, now: Date): Record<string, unknown>
+    {
+        return approval.ToView(now, this.Gate.LinkFor(approval))
     }
 
     private async GetApproval(ctx: RequestContext): Promise<void>
@@ -183,7 +210,7 @@ export class AutomationEndpoint
                 ctx.WriteJson(K.StatusNotFound, { [K.ErrorField]: K.NotFoundError })
                 return
             }
-            ctx.WriteJson(K.StatusOk, approval.ToView(now))
+            ctx.WriteJson(K.StatusOk, this.View(approval, now))
             return
         }
         if (!this.IsResolver(session))
@@ -196,7 +223,7 @@ export class AutomationEndpoint
             ctx.WriteJson(K.StatusNotFound, { [K.ErrorField]: K.NotFoundError })
             return
         }
-        ctx.WriteJson(K.StatusOk, approval.ToView(now))
+        ctx.WriteJson(K.StatusOk, this.View(approval, now))
     }
 
     // Reuses the same options.Resolver roles the registered Resolver routes use, so this in-handler human check matches route-level authorization.
@@ -227,7 +254,7 @@ export class AutomationEndpoint
             ctx.WriteJson(K.StatusNotFound, { [K.ErrorField]: K.NotFoundError })
             return
         }
-        ctx.WriteJson(K.StatusOk, resolved.ToView(now))
+        ctx.WriteJson(K.StatusOk, this.View(resolved, now))
     }
 
     private async Refuse(ctx: RequestContext): Promise<void>
@@ -255,6 +282,6 @@ export class AutomationEndpoint
             ctx.WriteJson(K.StatusNotFound, { [K.ErrorField]: K.NotFoundError })
             return
         }
-        ctx.WriteJson(K.StatusOk, resolved.ToView(now))
+        ctx.WriteJson(K.StatusOk, this.View(resolved, now))
     }
 }

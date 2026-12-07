@@ -91,9 +91,9 @@ describe('workspace manifests', () =>
 {
     const packages = Workspace.Packages();
 
-    it('lists the twenty-eight packages', () =>
+    it('lists the twenty-nine packages', () =>
     {
-        assert.equal(packages.length, 28);
+        assert.equal(packages.length, 29);
     });
 
     it('lists the six packages lifted out of pragmatic-server with Apache-2.0 and the workspace version', () =>
@@ -152,6 +152,7 @@ describe('workspace manifests', () =>
             'pragmatic-configuration-runtime': [],
             'pragmatic-configuration': ['@pragmatic-tech-ai/todl', '@pragmatic-tech-ai/todl-runtime'],
             'pragmatic-app-host': ['@pragmatic-tech-ai/todl', '@pragmatic-tech-ai/todl-runtime'],
+            'pragmatic-mail': [],
             'pragmatic-entitlements-contract': [],
             'pragmatic-ledger-contract': [],
             'pragmatic-customer-api-contract': [],
@@ -258,6 +259,21 @@ describe('workspace manifests', () =>
         {
             const data = (byName.get(name) as PackageManifest).Data as { peerDependencies?: Record<string, string> };
             assert.deepEqual(Object.keys(data.peerDependencies ?? {}), [], name);
+        }
+    });
+
+    it('keeps mail above the host: pragmatic-mail depends on pragmatic-app-host, never the other way', () =>
+    {
+        const host = packages.find(candidate => candidate.Name === Workspace.Scope + 'pragmatic-app-host') as PackageManifest;
+        const mail = packages.find(candidate => candidate.Name === Workspace.Scope + 'pragmatic-mail') as PackageManifest;
+        assert.ok(mail.Data.dependencies?.[host.Name] !== undefined);
+        for (const section of PackageManifest.Sections())
+        {
+            assert.equal(host.Data[section]?.[mail.Name], undefined, section);
+        }
+        for (const file of TestHelperUsers.Sources(path.join(host.Directory, 'src')))
+        {
+            assert.ok(!fs.readFileSync(file, 'utf8').includes(mail.Name), file + ' references ' + mail.Name);
         }
     });
 

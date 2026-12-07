@@ -1,7 +1,7 @@
 import { ServiceBase, type IServiceProvider } from '@pragmatic-tech-ai/mural/runtime'
 import { AppSessionClient } from '../api/app-session-client.js'
 import { BrowserPage } from '../browser/browser-page.js'
-import type { AppShellConfig } from '../config/app-shell-config.js'
+import { AppShellConfig } from '../config/app-shell-config.js'
 import { SignInPageViewModel } from './sign-in-page-view-model.js'
 
 /**
@@ -17,7 +17,17 @@ export abstract class SignInHostService extends ServiceBase
     protected constructor(provider: IServiceProvider, config: AppShellConfig)
     {
         super(provider)
-        this.page = new SignInPageViewModel(config, new AppSessionClient(config), new BrowserPage())
+        this.page = new SignInPageViewModel(config, new AppSessionClient(config), new BrowserPage(), SignInHostService.PageReturnTo())
+    }
+
+    /** The current page's deep-link return path (so Sign in keeps `?approval=<id>`), when there is a page and a link. */
+    private static PageReturnTo(): string | undefined
+    {
+        if (typeof window === 'undefined')
+        {
+            return undefined
+        }
+        return AppShellConfig.DeepLinkOf(window.location.search)?.ReturnPath(window.location.pathname)
     }
 
     public get Page(): SignInPageViewModel

@@ -6,6 +6,7 @@ import type { AppSession } from '../../api/app-session.js'
 import { AppShellConfig, type AppShellOptions } from '../../config/app-shell-config.js'
 import { SignInMethod } from '../../config/sign-in-method.js'
 import { FakePage, FetchStub } from '../../tests/support.js'
+import type { DeepLink } from '../../config/deep-link.js'
 
 class FakeApp
 {
@@ -19,6 +20,7 @@ class FakeApplications implements IShellApplications<FakeApp>
 {
     public readonly Steps: string[] = []
     public Session: AppSession | undefined
+    public Link: DeepLink | undefined
 
     public async LoadSignIn(): Promise<FakeApp>
     {
@@ -42,9 +44,10 @@ class FakeApplications implements IShellApplications<FakeApp>
         this.Steps.push(`failed on ${app.Name}: ${message}`)
     }
 
-    public async StartShell(app: FakeApp, session: AppSession, _client: AppSessionClient): Promise<void>
+    public async StartShell(app: FakeApp, session: AppSession, _client: AppSessionClient, link?: DeepLink): Promise<void>
     {
         this.Session = session
+        this.Link = link
         this.Steps.push(`start ${app.Name}`)
     }
 
@@ -84,6 +87,51 @@ describe('AppShellBoot', () =>
         assert.equal(outcome, BootOutcome.Redirected)
         assert.deepEqual(kit.Page.Assigned, ['/auth/oidc/begin'])
         assert.deepEqual(kit.Apps.Steps, [])
+    })
+
+    it('carries an approval deep link through the OIDC redirect as the return path', async () =>
+    {
+        const kit = new Kit()
+        assert.equal(await kit.Boot(new FetchStub().Json(401, {}), [SignInMethod.Oidc], '?approval=abc', '/').Run(), BootOutcome.Redirected)
+        assert.deepEqual(kit.Page.Assigned, ['/auth/oidc/begin?return=%2F%3Fapproval%3Dabc'])
+        const rooted = new Kit()
+        await rooted.Boot(new FetchStub().Json(401, {}), [SignInMethod.Oidc], '?approval=abc').Run()
+        assert.deepEqual(rooted.Page.Assigned, ['/auth/oidc/begin?return=%2F%3Fapproval%3Dabc'])
+    })
+
+    it('respects the base path: the return is the page path under it', async () =>
+    {
+        const kit = new Kit()
+        await kit.Boot(new FetchStub().Json(401, {}), [SignInMethod.Oidc], '?approval=abc', '/cabinet/', { ApiBasePath: '/cabinet' }).Run()
+        assert.deepEqual(kit.Page.Assigned, ['/cabinet/auth/oidc/begin?return=%2Fcabinet%2F%3Fapproval%3Dabc'])
+        const bare = new Kit()
+        await bare.Boot(new FetchStub().Json(401, {}), [SignInMethod.Oidc], '?approval=abc', '', { ApiBasePath: '/cabinet' }).Run()
+        assert.deepEqual(bare.Page.Assigned, ['/cabinet/auth/oidc/begin?return=%2Fcabinet%2F%3Fapproval%3Dabc'])
+    })
+
+    it('keeps only the approval id in the return, and sends none for a crafted link or a path the host would refuse', async () =>
+    {
+        const extra = new Kit()
+        await extra.Boot(new FetchStub().Json(401, {}), [SignInMethod.Oidc], '?tab=x&approval=abc&next=//evil.com', '/').Run()
+        assert.deepEqual(extra.Page.Assigned, ['/auth/oidc/begin?return=%2F%3Fapproval%3Dabc'])
+        for (const [search, path] of [['?approval=//evil.com', '/'], ['?approval=a%0D%0Ab', '/'], ['?approval=' + 'a'.repeat(10_000), '/'], ['?approval=abc', '/a%2fb/'], ['?approval=abc', '//evil.com/']])
+        {
+            const kit = new Kit()
+            await kit.Boot(new FetchStub().Json(401, {}), [SignInMethod.Oidc], search, path).Run()
+            assert.deepEqual(kit.Page.Assigned, ['/auth/oidc/begin'], search + ' ' + path)
+        }
+    })
+
+    it('hands the deep link to the shell it starts, and exposes it', async () =>
+    {
+        const kit = new Kit()
+        const boot = kit.Boot(new FetchStub().Json(200, { subject: 's', claims: {} }), [SignInMethod.Oidc], '?approval=abc', '/')
+        assert.equal(await boot.Run(), BootOutcome.Shell)
+        assert.equal(kit.Apps.Link?.ApprovalId, 'abc')
+        assert.equal(boot.DeepLink?.ApprovalId, 'abc')
+        const none = new Kit()
+        await none.Boot(new FetchStub().Json(200, { subject: 's', claims: {} })).Run()
+        assert.equal(none.Apps.Link, undefined)
     })
 
     it('back from a failed sign-in (?sign_in=failed) an OIDC-only application shows the sign-in page saying so, not the identity provider again', async () =>

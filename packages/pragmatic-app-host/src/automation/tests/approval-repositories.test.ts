@@ -148,6 +148,24 @@ class ApprovalRepoFixture
             assert.deepEqual(await ids(ApprovalStatus.Refused), [])
         })
 
+        test(`${label}: List with a principal returns only that principal's, with the status filter and limit`, async () =>
+        {
+            const repository = await open()
+            await repository.Create(F.Pending('mine-1', -F.Minute, F.Minute, 'agent-a'), F.Now)
+            await repository.Create(F.Pending('mine-2', -2 * F.Minute, F.Minute, 'agent-a', 'd2'), F.Now)
+            await repository.Create(F.Pending('mine-exp', -3 * F.Minute, -F.Minute, 'agent-a', 'd3'), F.Now)
+            await repository.Create(F.Pending('theirs', 0, F.Minute, 'agent-b'), F.Now)
+            await repository.Create(F.Pending('human', 0, F.Minute, 'operator@x'), F.Now)
+            const ids = async (principal: string, status: ApprovalStatus | undefined, limit: number = 10): Promise<string[]> =>
+                (await repository.List(status, F.Now, limit, principal)).map(a => a.Id)
+            assert.deepEqual(await ids('agent-a', undefined), ['mine-1', 'mine-2', 'mine-exp'])
+            assert.deepEqual(await ids('agent-a', ApprovalStatus.Pending), ['mine-1', 'mine-2'])
+            assert.deepEqual(await ids('agent-a', ApprovalStatus.Pending, 1), ['mine-1'])
+            assert.deepEqual(await ids('agent-b', undefined), ['theirs'])
+            assert.deepEqual(await ids('nobody', undefined), [])
+            assert.equal((await repository.List(undefined, F.Now, 10)).length, 5)
+        })
+
         test(`${label}: Create prunes rows older than 90 days and keeps newer ones`, async () =>
         {
             const repository = await open()

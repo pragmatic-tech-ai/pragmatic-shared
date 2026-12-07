@@ -1,4 +1,6 @@
 import { SignInMethod } from './sign-in-method.js'
+import { DeepLink } from './deep-link.js'
+import { ReturnPath } from './return-path.js'
 
 /** The app-host routes the shell talks to. Every one is an absolute path on the application's own origin. */
 export interface AppShellPaths
@@ -84,6 +86,18 @@ export class AppShellConfig
     private static readonly BadBasePath = 'AppShellConfig: the base path must be empty or an own-origin path prefix like /console: '
     private static readonly BadPath = 'AppShellConfig: a route path must be an absolute own-origin path: '
     private static readonly BadMinLength = 'AppShellConfig: the minimum password length must be at least 1'
+
+    /** The approval deep link in the page query `search` (`?approval=<id>` of the approval id shape), or undefined. */
+    public static DeepLinkOf(search: string): DeepLink | undefined
+    {
+        return DeepLink.Of(search)
+    }
+
+    /** Whether `path` is a sign-in return the host's ReturnPathPolicy admits as plain (own origin, no fragment). */
+    public static IsReturnPath(path: string): boolean
+    {
+        return ReturnPath.IsPlain(path)
+    }
 
     /** Whether the page query `search` carries the failed-sign-in marker. */
     public static IsSignInFailure(search: string): boolean

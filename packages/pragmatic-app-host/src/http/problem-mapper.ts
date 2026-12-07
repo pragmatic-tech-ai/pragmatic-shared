@@ -81,6 +81,12 @@ export class ProblemMapper
         JsonApi.WriteJson(res, mapping.Status, { [ProblemMapper.ErrorField]: error.message, ...(mapping.Body?.(error) ?? {}) })
     }
 
+    /** Logs a failure that has no response to answer (a background task's) through the same sink as a masked 500. */
+    public Log(err: unknown): void
+    {
+        this.log(err)
+    }
+
     /** The status `err` would be answered with. */
     public StatusOf(err: unknown): number
     {

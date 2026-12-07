@@ -110,3 +110,13 @@ SqlTestSessions.Describe('SqlAuditRepository', (makeSession, backend) =>
         assert.equal((await (await SqlAuditRepository.Open(session)).Recent(5)).length, 1)
     })
 })
+
+test('InMemoryAuditRepository: Recent puts the later-appended entry first when two share a timestamp', async () =>
+{
+    const repository = new InMemoryAuditRepository()
+    const at = new Date(AuditFixture.BaseMs)
+    await repository.Append(AuditEntry.Create('first', 'POST', '/api/x', 200, at))
+    await repository.Append(AuditEntry.Create('second', 'POST', '/api/x', 200, at))
+    await repository.Append(AuditEntry.Create('third', 'POST', '/api/x', 200, at))
+    assert.deepEqual((await repository.Recent(3)).map(e => e.Actor), ['third', 'second', 'first'])
+})

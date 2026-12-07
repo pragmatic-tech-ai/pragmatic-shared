@@ -1,5 +1,6 @@
 export { SignInMethod } from './config/sign-in-method.js'
 export { AppShellConfig, type AppShellOptions, type AppShellPaths } from './config/app-shell-config.js'
+export { DeepLink } from './config/deep-link.js'
 export { ApiError } from './api/api-error.js'
 export { HttpMethod } from './api/http-method.js'
 export { ApiClientBase, AuthFailureSignal, type FetchFunction } from './api/api-client-base.js'

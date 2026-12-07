@@ -21,6 +21,9 @@ class ExportExpectations
         'AutomationGate',
         'AutomationEndpoint',
         'CatalogueConsole',
+        'AutomationLinks',
+        'ApprovalNotice',
+        'ApprovalNotifyError',
     ]
 }
 
