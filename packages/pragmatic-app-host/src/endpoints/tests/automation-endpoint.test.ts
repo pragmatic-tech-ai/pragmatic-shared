@@ -69,6 +69,13 @@ describe('AutomationEndpoint', () =>
 
     afterEach(async () => await fixture.Stop())
 
+    it('refuses a gate whose notice console is not the endpoint console', () =>
+    {
+        const tenantGate = new AutomationGate(new InMemoryAutomationPolicyRepository(), new InMemoryApprovalRepository(), clock, { Console: CatalogueConsole.Tenant })
+        assert.throws(() => new AutomationEndpoint(tenantGate, { Console: CatalogueConsole.Platform, Resolver: { Role: 'automation-admin' } }), /console/)
+        assert.doesNotThrow(() => new AutomationEndpoint(tenantGate, { Console: CatalogueConsole.Tenant, Resolver: { Role: 'automation-admin' } }))
+    })
+
     it('keeps the catalogue complete with the endpoint registered', () =>
     {
         assert.doesNotThrow(() => RouteCatalogue.AssertComplete(fixture.Routes.All()))

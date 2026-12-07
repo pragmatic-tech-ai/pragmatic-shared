@@ -7,6 +7,8 @@ import type { IApprovalRepository } from './approval-repository.js'
 import { RouteCatalogue } from './route-catalogue.js'
 import type { ActionProbe } from './action-variant.js'
 import type { AutomationLinks } from './automation-links.js'
+import { ApprovalNotice } from './approval-notifier.js'
+import type { IApprovalNotifier } from './approval-notifier.js'
 
 export enum GateDecisionKind
 {
@@ -79,8 +81,13 @@ export type GateDecision = RunDecision | RefuseDecision | QueuedDecision | Confl
 /** The gate's optional collaborators, one object so later additions never reorder positional arguments. */
 export interface AutomationGateOptions
 {
+    /** The catalogue console kind (CatalogueConsole) the approvals are queued on, as a notice names it; required
+     *  with a Notifier. */
+    Console?: string
     /** Builds the per-approval console link carried in the 202 and in every approval view; absent: no link. */
     Links?: AutomationLinks
+    /** Told (best effort, after the 202) when a new approval is queued; absent: nobody is told. */
+    Notifier?: IApprovalNotifier
 }
 
 /** The automation permission decision: effective level, the approval queue, and single-use ticket redemption. */
@@ -89,9 +96,14 @@ export class AutomationGate
     private static readonly Utf8 = 'utf8'
     private static readonly ApprovedByPrefix = 'approved by '
     private static readonly ApprovalInfix = ', approval '
+    private static readonly NoConsoleMessage = 'AutomationGate: a Notifier needs the Console its notices name'
 
     /** The console link builder the host's 202 and the endpoint's views share (one source); undefined: no link. */
     public readonly Links: AutomationLinks | undefined
+    /** The approval-queued notifier the host calls (fire-and-forget) for each new approval; undefined: none. */
+    public readonly Notifier: IApprovalNotifier | undefined
+    /** The console kind the notices name; undefined without a notifier unless given. */
+    public readonly Console: string | undefined
 
     public constructor(
         public readonly Policies: IAutomationPolicyRepository,
@@ -100,7 +112,23 @@ export class AutomationGate
         options: AutomationGateOptions = {},
     )
     {
+        if (options.Notifier !== undefined && (options.Console === undefined || options.Console.trim().length === 0))
+        {
+            throw new Error(AutomationGate.NoConsoleMessage)
+        }
         this.Links = options.Links
+        this.Notifier = options.Notifier
+        this.Console = options.Console
+    }
+
+    /** What the notifier is told about a new approval: ids, principal, dates, link and console; never the request. */
+    public NoticeFor(approval: Approval): ApprovalNotice
+    {
+        if (this.Console === undefined)
+        {
+            throw new Error(AutomationGate.NoConsoleMessage)
+        }
+        return new ApprovalNotice(approval.Id, approval.ActionId, approval.Principal, approval.SubmittedAt, approval.ExpiresAt, this.LinkFor(approval), this.Console)
     }
 
     /** The console link of an approval, when the gate has links. */

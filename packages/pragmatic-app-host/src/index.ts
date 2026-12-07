@@ -26,6 +26,8 @@ export { SqlApprovalRepository, SqlApprovalMigrations } from './automation/sql-a
 export { AutomationGate } from './automation/automation-gate.js'
 export type { GateDecision, AutomationGateOptions } from './automation/automation-gate.js'
 export { AutomationLinks } from './automation/automation-links.js'
+export { ApprovalNotice, ApprovalNotifyError } from './automation/approval-notifier.js'
+export type { IApprovalNotifier } from './automation/approval-notifier.js'
 export { RouteCatalogue } from './automation/route-catalogue.js'
 export type { CatalogueEntry } from './automation/route-catalogue.js'
 export { AutomationPrincipal } from './automation/automation-principal.js'

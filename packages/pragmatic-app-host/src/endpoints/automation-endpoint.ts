@@ -77,11 +77,19 @@ export class AutomationEndpoint
     private static readonly ApprovalNotePrefix = 'approval '
     private static readonly ApprovedNoteSuffix = ' approved'
     private static readonly RefusedNoteSuffix = ' refused'
+    private static readonly ConsoleMismatchMessage = 'AutomationEndpoint: the gate notices name console '
+    private static readonly ConsoleMismatchInfix = ', the endpoint serves console '
 
     private readonly resolverAuthorizer = new ClaimsAuthorizer()
 
     public constructor(public readonly Gate: AutomationGate, private readonly options: AutomationEndpointOptions)
     {
+        // The gate's notices name the console (AutomationGateOptions.Console): it must be this endpoint's, or a mail
+        // would point the owner at the wrong console.
+        if (Gate.Console !== undefined && Gate.Console !== options.Console)
+        {
+            throw new Error(AutomationEndpoint.ConsoleMismatchMessage + Gate.Console + AutomationEndpoint.ConsoleMismatchInfix + options.Console)
+        }
     }
 
     public Register(table: RouteTable, prefix: string = AutomationEndpoint.DefaultPrefix): void
