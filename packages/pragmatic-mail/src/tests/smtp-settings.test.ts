@@ -1,9 +1,10 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inspect } from 'node:util'
+import { rootCertificates } from 'node:tls'
 import { SmtpSettings, SmtpTls } from '../smtp-settings.js'
 import type { SmtpSettingsValues } from '../smtp-settings.js'
 
@@ -90,5 +91,19 @@ describe('SmtpSettings', () =>
         assert.throws(() => SmtpSettings.FromValues(SettingsKit.Values({ PasswordFile: join(SettingsKit.Folder, 'missing') })), /password file/)
         assert.throws(() => SmtpSettings.FromValues(SettingsKit.Values({ PasswordFile: join(SettingsKit.Folder, 'empty') })), /empty/)
         assert.throws(() => SmtpSettings.FromValues(SettingsKit.Values({ PasswordFile: '' })), /password file/)
+    })
+
+    it('trusts the system roots plus the CA file, never the CA file alone', async () =>
+    {
+        const caFile = join(SettingsKit.Folder, 'ca-roots.pem')
+        const caPem = await readFile(new URL('./fixtures/localhost-test.cert.pem', import.meta.url), 'utf8')
+        await writeFile(caFile, caPem)
+        const withCa = SmtpSettings.FromValues(SettingsKit.Values({ CaFile: caFile }))
+        const trusted = withCa.TrustedCas()
+        assert.ok(trusted !== undefined)
+        assert.equal(trusted.length, rootCertificates.length + 1)
+        assert.ok(rootCertificates.every(root => trusted.includes(root)), 'every system root stays trusted')
+        assert.equal(trusted[trusted.length - 1], caPem)
+        assert.equal(SmtpSettings.FromValues(SettingsKit.Values({})).TrustedCas(), undefined)
     })
 })

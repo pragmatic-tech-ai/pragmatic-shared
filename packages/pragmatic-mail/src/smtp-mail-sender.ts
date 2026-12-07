@@ -86,6 +86,7 @@ export class SmtpMailSender implements IMailSender
         // SNI only for a host name: Node refuses an IP address as a server name (DEP0123).
         const servername = isIP(settings.Host) === 0 ? settings.Host : undefined
         const tlsOptions = { minVersion: SmtpMailSender.MinTlsVersion, rejectUnauthorized: true, servername } as const
+        const cas = settings.TrustedCas()
         this.#transport = nodemailer.createTransport({
             host: settings.Host,
             port: settings.Port,
@@ -93,7 +94,7 @@ export class SmtpMailSender implements IMailSender
             requireTLS: settings.Tls === SmtpTls.StartTls,
             ignoreTLS: false,
             auth: { user: settings.User, pass: settings.RevealPassword() },
-            tls: settings.Ca === undefined ? tlsOptions : { ...tlsOptions, ca: settings.Ca },
+            tls: cas === undefined ? tlsOptions : { ...tlsOptions, ca: [...cas] },
             connectionTimeout: timeouts.ConnectionTimeoutMs,
             greetingTimeout: timeouts.GreetingTimeoutMs,
             socketTimeout: timeouts.SocketTimeoutMs,
