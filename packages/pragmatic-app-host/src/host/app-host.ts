@@ -87,6 +87,7 @@ export class AppHost
     private static readonly IdField = 'id'
     private static readonly StatusField = 'status'
     private static readonly ExpiresAtField = 'expiresAt'
+    private static readonly LinkField = 'link'
     private static readonly ApprovalConflictError = 'approval_conflict'
     private static readonly ApprovalHeader = 'pragmatic-approval'
     private static readonly NoteApproval = 'approval '
@@ -428,7 +429,9 @@ export class AppHost
         else if (decision.Kind === GateDecisionKind.Queued)
         {
             const approval = decision.Approval
-            JsonApi.WriteJson(res, AppHost.StatusAccepted, { [AppHost.ApprovalField]: { [AppHost.IdField]: approval.Id, [AppHost.StatusField]: ApprovalStatus.Pending, [AppHost.AutomationActionField]: approval.ActionId, [AppHost.ExpiresAtField]: approval.ExpiresAt.toISOString() } })
+            // An absent link drops from the JSON (no gate links: no link field).
+            const link = this.modules.Automation?.LinkFor(approval)
+            JsonApi.WriteJson(res, AppHost.StatusAccepted, { [AppHost.ApprovalField]: { [AppHost.IdField]: approval.Id, [AppHost.StatusField]: ApprovalStatus.Pending, [AppHost.AutomationActionField]: approval.ActionId, [AppHost.ExpiresAtField]: approval.ExpiresAt.toISOString(), [AppHost.LinkField]: link } })
             await this.Record(actor, method, path, AppHost.StatusAccepted, AppHost.QueuedNote(approval.Id))
         }
         else if (decision.Kind === GateDecisionKind.Conflict)

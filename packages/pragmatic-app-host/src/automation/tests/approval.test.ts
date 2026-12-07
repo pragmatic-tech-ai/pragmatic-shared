@@ -95,3 +95,11 @@ test('Approval.ToView: never includes the digest, ISO dates, optional fields onl
         assert.ok(!JSON.stringify(view).includes(digest))
     }
 })
+
+test('Approval.ToView: carries the link when one is given, and omits it otherwise', () =>
+{
+    const approval = ApprovalFixture.Make(ApprovalStatus.Pending, ApprovalFixture.Future, undefined)
+    assert.equal(approval.ToView(ApprovalFixture.Now, 'https://x.example/?approval=id1').link, 'https://x.example/?approval=id1')
+    assert.equal('link' in approval.ToView(ApprovalFixture.Now), false)
+    assert.equal('link' in approval.ToView(ApprovalFixture.Now, undefined), false)
+})

@@ -33,6 +33,7 @@ export class SqlApprovalRepository implements IApprovalRepository
     private static readonly FindPendingSql = 'SELECT ' + SqlApprovalRepository.Columns + " FROM app_host_approvals WHERE principal = $1 AND digest = $2 AND stored = 'pending' AND expires_at > $3 ORDER BY submitted_at DESC"
     private static readonly GetSql = 'SELECT ' + SqlApprovalRepository.Columns + ' FROM app_host_approvals WHERE id = $1'
     private static readonly ListSql = 'SELECT ' + SqlApprovalRepository.Columns + ' FROM app_host_approvals ORDER BY submitted_at DESC'
+    private static readonly ListByPrincipalSql = 'SELECT ' + SqlApprovalRepository.Columns + ' FROM app_host_approvals WHERE principal = $1 ORDER BY submitted_at DESC'
     private static readonly ResolveSql = "UPDATE app_host_approvals SET stored = $2, resolved_by = $3, resolved_at = $4, reason = $5, ticket_expires_at = $6 WHERE id = $1 AND stored = 'pending' AND expires_at > $7"
     private static readonly ConsumeSql = "UPDATE app_host_approvals SET stored = 'used' WHERE id = $1 AND stored = 'approved' AND ticket_expires_at > $2"
 
@@ -69,9 +70,12 @@ export class SqlApprovalRepository implements IApprovalRepository
         return rows.length === 0 ? undefined : SqlApprovalRepository.ToApproval(rows[0])
     }
 
-    public async List(status: ApprovalStatus | undefined, now: Date, limit: number): Promise<readonly Approval[]>
+    public async List(status: ApprovalStatus | undefined, now: Date, limit: number, principal?: string): Promise<readonly Approval[]>
     {
-        const all = (await this.session.Query(SqlApprovalRepository.ListSql, [])).map(row => SqlApprovalRepository.ToApproval(row))
+        const rows = principal === undefined
+            ? await this.session.Query(SqlApprovalRepository.ListSql, [])
+            : await this.session.Query(SqlApprovalRepository.ListByPrincipalSql, [principal])
+        const all = rows.map(row => SqlApprovalRepository.ToApproval(row))
         return all.filter(a => status === undefined || a.StatusAt(now) === status).slice(0, limit)
     }
 

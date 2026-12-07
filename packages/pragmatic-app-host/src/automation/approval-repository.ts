@@ -8,8 +8,9 @@ export interface IApprovalRepository
     /** The newest approval that is Pending and unexpired for this principal and digest. */
     FindPending(principal: string, digest: string, now: Date): Promise<Approval | undefined>
     Get(id: string): Promise<Approval | undefined>
-    /** Newest first; the status filter applies to the derived status at now. */
-    List(status: ApprovalStatus | undefined, now: Date, limit: number): Promise<readonly Approval[]>
+    /** Newest first; the status filter applies to the derived status at now. With `principal`, only the approvals that
+     *  principal submitted (a service principal's own list). */
+    List(status: ApprovalStatus | undefined, now: Date, limit: number, principal?: string): Promise<readonly Approval[]>
     /** True only if the approval was Pending and unexpired. */
     Resolve(id: string, outcome: ApprovalStatus.Approved | ApprovalStatus.Refused, actor: string, reason: string | undefined, ticketExpiresAt: Date | undefined, now: Date): Promise<boolean>
     /** Single use: true on exactly one call for an Approved approval whose ticket is live. */
@@ -51,9 +52,9 @@ export class InMemoryApprovalRepository implements IApprovalRepository
         return Promise.resolve(this.rows.get(id))
     }
 
-    public List(status: ApprovalStatus | undefined, now: Date, limit: number): Promise<readonly Approval[]>
+    public List(status: ApprovalStatus | undefined, now: Date, limit: number, principal?: string): Promise<readonly Approval[]>
     {
-        const all = this.Newest().filter(a => status === undefined || a.StatusAt(now) === status)
+        const all = this.Newest().filter(a => (principal === undefined || a.Principal === principal) && (status === undefined || a.StatusAt(now) === status))
         return Promise.resolve(all.slice(0, limit))
     }
 

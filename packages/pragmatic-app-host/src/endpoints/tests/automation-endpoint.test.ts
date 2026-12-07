@@ -10,6 +10,10 @@ import { InMemoryAutomationPolicyRepository } from '../../automation/automation-
 import { InMemoryApprovalRepository } from '../../automation/approval-repository.js'
 import { RouteCatalogue } from '../../automation/route-catalogue.js'
 import { AutomationEndpoint, CatalogueConsole } from '../automation-endpoint.js'
+import { AutomationLinks } from '../../automation/automation-links.js'
+import { Approval, ApprovalStatus } from '../../automation/approval.js'
+import { SqlApprovalRepository } from '../../automation/sql-approval-repository.js'
+import { SqlTestSessions } from '@pragmatic-tech-ai/pragmatic-realm-adapters/testing'
 
 class Routes
 {
@@ -213,5 +217,105 @@ describe('AutomationEndpoint', () =>
         const audit = [...(await fixture.AuditRepository.Recent(3))].reverse()
         assert.deepEqual(audit.map(a => a.Actor), ['agent:coordinator', 'admin@x', 'agent:coordinator'])
         assert.ok(String(audit[2]?.Note).includes('approved by admin@x'))
+    })
+})
+
+class OwnList
+{
+    public static readonly Base = 'https://admin.example.com'
+
+    /** An approval stored straight into the repository (a human-submitted one cannot come through the gate). */
+    public static Stored(id: string, principal: string, submittedAt: Date): Approval
+    {
+        return new Approval(id, principal, Routes.Sup, 'POST', '/api/sup', 'digest-' + id, '{}', submittedAt, new Date(submittedAt.getTime() + 3_600_000), ApprovalStatus.Pending, undefined, undefined, undefined, undefined)
+    }
+}
+
+SqlTestSessions.Describe('AutomationEndpoint own-approvals list and link', (makeSession, backend) =>
+{
+    describe(backend, () =>
+    {
+        let fixture: HostFixture
+        let gate: AutomationGate
+        let serviceCookie: string
+        let otherCookie: string
+        let adminCookie: string
+        let opsCookie: string
+
+        beforeEach(async () =>
+        {
+            fixture = new HostFixture()
+            Routes.Declare(fixture, [])
+            gate = new AutomationGate(new InMemoryAutomationPolicyRepository(), await SqlApprovalRepository.Open(await makeSession()), () => new Date(), { Links: new AutomationLinks(OwnList.Base) })
+            new AutomationEndpoint(gate, { Console: CatalogueConsole.Platform, Resolver: { Role: 'automation-admin' } }).Register(fixture.Routes)
+            await fixture.Start({ AllowedHosts: ['console.example'] }, { Automation: gate })
+            serviceCookie = await fixture.SignIn('agent:coordinator', ['ops'], { pragmatic_principal: 'service' })
+            otherCookie = await fixture.SignIn('agent:other', ['ops'], { pragmatic_principal: 'service' })
+            adminCookie = await fixture.SignIn('admin@x', ['automation-admin'])
+            opsCookie = await fixture.SignIn('ops@x', ['ops'])
+        })
+
+        afterEach(async () => await fixture.Stop())
+
+        it('shows a service principal only its own approvals, honouring status; a resolver sees all; a non-resolver human gets 403', async () =>
+        {
+            const mine = await fixture.Send('/api/sup', { Method: 'POST', Cookie: serviceCookie, Json: { a: 1 } })
+            const theirs = await fixture.Send('/api/sup', { Method: 'POST', Cookie: otherCookie, Json: { a: 2 } })
+            assert.equal(mine.Status, 202)
+            assert.equal(theirs.Status, 202)
+            const mineId = (mine.Json().approval as { id: string }).id
+            const now = new Date()
+            await gate.Approvals.Create(OwnList.Stored('human-1', 'operator@x', new Date(now.getTime() - 1_000)), now)
+            await gate.Approvals.Create(OwnList.Stored('mine-old', 'coordinator', new Date(now.getTime() - 2_000)), now)
+            assert.equal(await gate.Approvals.Resolve('mine-old', ApprovalStatus.Refused, 'admin@x', 'no', undefined, now), true)
+
+            const pending = await fixture.Send('/api/automation/approvals?status=pending', { Cookie: serviceCookie })
+            assert.equal(pending.Status, 200)
+            const pendingList = pending.Json().approvals as { id: string, link: string }[]
+            assert.deepEqual(pendingList.map(a => a.id), [mineId])
+            assert.equal(pendingList[0].link, OwnList.Base + '/?approval=' + mineId)
+
+            const all = await fixture.Send('/api/automation/approvals', { Cookie: serviceCookie })
+            assert.deepEqual((all.Json().approvals as { id: string }[]).map(a => a.id).sort(), [mineId, 'mine-old'].sort())
+
+            const refused = await fixture.Send('/api/automation/approvals?status=refused', { Cookie: serviceCookie })
+            assert.deepEqual((refused.Json().approvals as { id: string }[]).map(a => a.id), ['mine-old'])
+
+            assert.equal((await fixture.Send('/api/automation/approvals?status=pending', { Cookie: opsCookie })).Status, 403)
+
+            const resolver = await fixture.Send('/api/automation/approvals?status=pending', { Cookie: adminCookie })
+            assert.equal(resolver.Status, 200)
+            assert.equal((resolver.Json().approvals as unknown[]).length, 3)
+        })
+
+        it('caps a service principal\'s own list at 200', async () =>
+        {
+            const now = new Date()
+            for (let i = 0; i < 205; i++)
+            {
+                await gate.Approvals.Create(OwnList.Stored('bulk-' + i, 'coordinator', new Date(now.getTime() - i * 1_000)), now)
+            }
+            const answer = await fixture.Send('/api/automation/approvals', { Cookie: serviceCookie })
+            assert.equal(answer.Status, 200)
+            assert.equal((answer.Json().approvals as unknown[]).length, 200)
+        })
+
+        it('carries the link in the 202 and in every approval view', async () =>
+        {
+            const queued = await fixture.Send('/api/sup', { Method: 'POST', Cookie: serviceCookie, Json: { a: 1 } })
+            const body = queued.Json().approval as { id: string, link: string }
+            const link = OwnList.Base + '/?approval=' + body.id
+            assert.equal(body.link, link)
+            const again = await fixture.Send('/api/sup', { Method: 'POST', Cookie: serviceCookie, Json: { a: 1 } })
+            assert.equal((again.Json().approval as { link: string }).link, link)
+            assert.equal((await fixture.Send('/api/automation/approvals/' + body.id, { Cookie: serviceCookie })).Json().link, link)
+            assert.equal((await fixture.Send('/api/automation/approvals/' + body.id, { Cookie: adminCookie })).Json().link, link)
+            const approved = await fixture.Send('/api/automation/approvals/' + body.id + '/approve', { Method: 'POST', Cookie: adminCookie, Json: {} })
+            assert.equal(approved.Json().link, link)
+            const other = await fixture.Send('/api/sup', { Method: 'POST', Cookie: serviceCookie, Json: { a: 9 } })
+            const otherId = (other.Json().approval as { id: string }).id
+            const refused = await fixture.Send('/api/automation/approvals/' + otherId + '/refuse', { Method: 'POST', Cookie: adminCookie, Json: { reason: 'no' } })
+            assert.equal(refused.Json().link, OwnList.Base + '/?approval=' + otherId)
+        })
     })
 })

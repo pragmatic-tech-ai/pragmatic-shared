@@ -85,6 +85,7 @@ describe('AppHost automation gate', () =>
         assert.equal(body.action, 'platform.sup.do')
         assert.equal(typeof body.id, 'string')
         assert.equal(typeof body.expiresAt, 'string')
+        assert.equal('link' in body, false)
         assert.deepEqual(calls, [])
 
         const again = await fixture.Send('/api/sup', { Method: 'POST', Cookie: serviceCookie, Json: { x: 1 } })

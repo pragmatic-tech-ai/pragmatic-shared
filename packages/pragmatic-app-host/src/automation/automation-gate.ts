@@ -6,6 +6,7 @@ import { Approval, ApprovalIds, ApprovalPreview, ApprovalStatus, RequestDigest }
 import type { IApprovalRepository } from './approval-repository.js'
 import { RouteCatalogue } from './route-catalogue.js'
 import type { ActionProbe } from './action-variant.js'
+import type { AutomationLinks } from './automation-links.js'
 
 export enum GateDecisionKind
 {
@@ -75,6 +76,13 @@ export interface ConflictDecision
 
 export type GateDecision = RunDecision | RefuseDecision | QueuedDecision | ConflictDecision
 
+/** The gate's optional collaborators, one object so later additions never reorder positional arguments. */
+export interface AutomationGateOptions
+{
+    /** Builds the per-approval console link carried in the 202 and in every approval view; absent: no link. */
+    Links?: AutomationLinks
+}
+
 /** The automation permission decision: effective level, the approval queue, and single-use ticket redemption. */
 export class AutomationGate
 {
@@ -82,12 +90,23 @@ export class AutomationGate
     private static readonly ApprovedByPrefix = 'approved by '
     private static readonly ApprovalInfix = ', approval '
 
+    /** The console link builder the host's 202 and the endpoint's views share (one source); undefined: no link. */
+    public readonly Links: AutomationLinks | undefined
+
     public constructor(
         public readonly Policies: IAutomationPolicyRepository,
         public readonly Approvals: IApprovalRepository,
         public readonly Clock: () => Date = () => new Date(),
+        options: AutomationGateOptions = {},
     )
     {
+        this.Links = options.Links
+    }
+
+    /** The console link of an approval, when the gate has links. */
+    public LinkFor(approval: Approval): string | undefined
+    {
+        return this.Links?.For(approval.Id)
     }
 
     public async Decide(input: GateInput): Promise<GateDecision>

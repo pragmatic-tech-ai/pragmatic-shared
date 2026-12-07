@@ -21,6 +21,7 @@ class ExportExpectations
         'AutomationGate',
         'AutomationEndpoint',
         'CatalogueConsole',
+        'AutomationLinks',
     ]
 }
 

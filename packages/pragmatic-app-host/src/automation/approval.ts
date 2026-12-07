@@ -25,6 +25,7 @@ export class Approval
     private static readonly KeyResolvedAt = 'resolvedAt'
     private static readonly KeyReason = 'reason'
     private static readonly KeyTicketExpiresAt = 'ticketExpiresAt'
+    private static readonly KeyLink = 'link'
 
     private static readonly PruneDays = 90
     private static readonly DayMs = 86_400_000
@@ -68,8 +69,9 @@ export class Approval
         return this.Stored
     }
 
-    /** The operator-facing projection. Deliberately omits the digest. */
-    public ToView(now: Date): Record<string, unknown>
+    /** The operator-facing projection. Deliberately omits the digest. `link` (the console link that opens this
+     *  approval, AutomationLinks) is added when given. */
+    public ToView(now: Date, link?: string): Record<string, unknown>
     {
         const view: Record<string, unknown> = {
             [Approval.KeyId]: this.Id,
@@ -96,6 +98,10 @@ export class Approval
         if (this.TicketExpiresAt !== undefined)
         {
             view[Approval.KeyTicketExpiresAt] = this.TicketExpiresAt.toISOString()
+        }
+        if (link !== undefined)
+        {
+            view[Approval.KeyLink] = link
         }
         return view
     }
