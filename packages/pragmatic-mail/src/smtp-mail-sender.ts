@@ -66,6 +66,7 @@ export class SmtpMailSender implements IMailSender
     private static readonly RegExpEscaped = '\\$&'
     private static readonly AllIgnoreCase = 'gi'
     private static readonly CodeSeparator = ': '
+    private static readonly CodeListSeparator = ', '
     private static readonly CommandReply = ' answered '
     private static readonly UnknownFailure = 'Error: unknown failure'
     private static readonly TimedOutMessage = 'ETIMEDOUT: the send did not finish within '
@@ -159,7 +160,28 @@ export class SmtpMailSender implements IMailSender
             const command = typeof fields.command === 'string' ? fields.command.split(K.Space)[0] : ''
             return code + K.CodeSeparator + command + K.CommandReply + fields.responseCode
         }
-        return code + K.CodeSeparator + failure.message
+        const detail = failure.message.length > 0 ? failure.message : K.InnerCodes(failure)
+        return detail.length > 0 ? code + K.CodeSeparator + detail : code
+    }
+
+    /** The system error codes inside a failure whose own message is empty: an AggregateError's members (a refused
+     *  connection to every address of a dual-stack host) or its cause. */
+    private static InnerCodes(failure: Error): string
+    {
+        const K = SmtpMailSender
+        const inner: unknown[] = []
+        if (failure instanceof AggregateError)
+        {
+            inner.push(...failure.errors)
+        }
+        if (failure.cause !== undefined)
+        {
+            inner.push(failure.cause)
+        }
+        const codes = inner
+            .map(e => e instanceof Error ? (e as TransportFailure).code : undefined)
+            .filter((c): c is string => typeof c === 'string')
+        return [...new Set(codes)].join(K.CodeListSeparator)
     }
 
     /** Removes the password, the user (plain, base64, AUTH PLAIN), the recipients and the sender; one line. */

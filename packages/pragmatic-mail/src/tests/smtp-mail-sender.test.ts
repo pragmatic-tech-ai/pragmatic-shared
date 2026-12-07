@@ -130,7 +130,7 @@ describe('SmtpMailSender', () =>
         const port = await FakeSmtpServer.FreePort()
         const err = await new SmtpMailSender(SenderKit.Settings(port, SmtpTls.Implicit)).Send(SenderKit.Message()).then(() => undefined, (e: unknown) => e)
         SenderKit.AssertScrubbed(err)
-        assert.match((err as Error).message, /ECONNREFUSED|connect/i)
+        assert.match((err as Error).message, /ECONNREFUSED/)
     })
 
     it('gives up on a server that never greets (bounded by the greeting timeout)', async () =>
