@@ -1,3 +1,4 @@
+import { rootCertificates } from 'node:tls'
 import { readFileSync } from 'node:fs'
 import { MailAddress } from './mail-address.js'
 
@@ -100,6 +101,16 @@ export class SmtpSettings
         const password = K.ReadPassword(values.PasswordFile)
         const ca = values.CaFile === undefined ? undefined : K.ReadCa(values.CaFile)
         return new SmtpSettings(values.Host, port, tls, values.User, values.PasswordFile, values.From, sender.Address, sender.Name, ca, password)
+    }
+
+    /**
+     * The certificate authorities a TLS connection trusts: undefined without a CA file (Node's default, the system
+     * roots), otherwise the system roots plus the CA file. Node's `ca` option replaces the defaults, so the roots are
+     * listed explicitly: a private relay's CA is added, never substituted for the public roots.
+     */
+    public TrustedCas(): readonly string[] | undefined
+    {
+        return this.Ca === undefined ? undefined : [...rootCertificates, this.Ca]
     }
 
     /** The SMTP password, for the transport's AUTH only: never log, serialise or put it in a message. */
