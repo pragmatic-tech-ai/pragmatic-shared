@@ -181,10 +181,18 @@ describe('RouteRoleActionCatalogue', () =>
         const staticMethods = Object.getOwnPropertyNames(RouteRoleActionCatalogue)
             .filter(n => typeof (RouteRoleActionCatalogue as unknown as Record<string, unknown>)[n] === 'function')
             .sort()
-        // Listed/RefsFor are private static helpers (erased at compile time); the public surface is Of + AssertComplete.
-        assert.deepEqual(staticMethods, ['AssertComplete', 'Listed', 'Of', 'RefsFor'])
+        assert.ok(staticMethods.includes('Of'))
+        assert.ok(staticMethods.includes('AssertComplete'))
+        const mutator = /^(Set|Add|Remove|Write|Update|Delete|Clear)/
+        assert.deepEqual([...staticMethods, ...instanceMethods].filter(n => mutator.test(n)), [])
         assert.equal(Object.isFrozen(RoleRef.TenantRole('a')), true)
         assert.equal(Object.isFrozen(RoleRef.AnySignedIn), true)
         assert.equal(Object.isFrozen(RoleRef.Public), true)
+    })
+
+    test('a governed route that contributes no action id never lists its role', () =>
+    {
+        const routes = Fixture.Table(Fixture.Route({ Role: 'admin', ActionId: '', Ceiling: AutomationCeiling.Supervised })).All()
+        assert.equal(RouteRoleActionCatalogue.Of(routes).All().length, 0)
     })
 })

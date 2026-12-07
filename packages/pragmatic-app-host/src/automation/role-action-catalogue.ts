@@ -58,8 +58,8 @@ export class RoleRef
 /** The catalogued action ids reachable when the caller satisfies Role alone, sorted and de-duplicated. */
 export interface RoleActionSet
 {
-    Role: RoleRef
-    Actions: readonly string[]
+    readonly Role: RoleRef
+    readonly Actions: readonly string[]
 }
 
 /** A read-only enumeration of role → actions. */
@@ -96,6 +96,10 @@ export class RouteRoleActionCatalogue implements IRoleActionCatalogue
             for (const variant of route.Definition.Variants ?? [])
             {
                 ids.push(variant.ActionId)
+            }
+            if (ids.length === 0)
+            {
+                continue
             }
             for (const ref of RouteRoleActionCatalogue.RefsFor(route))
             {

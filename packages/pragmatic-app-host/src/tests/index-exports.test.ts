@@ -31,7 +31,7 @@ class ExportExpectations
     ]
 }
 
-test('index exports the Lane C1 automation surface', () =>
+test('index exports the automation surface', () =>
 {
     const surface = Surface as unknown as Record<string, unknown>
     for (const name of ExportExpectations.Names)
