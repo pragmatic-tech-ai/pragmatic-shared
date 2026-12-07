@@ -12,6 +12,7 @@ class FakeSignInClient implements ISignInClient
 {
     public readonly Logins: Array<[string, string]> = []
     public Begun = 0
+    public readonly Returns: Array<string | undefined> = []
     public Next: Deferred<void> | undefined
     public Failure: Error | undefined
 
@@ -28,9 +29,10 @@ class FakeSignInClient implements ISignInClient
         }
     }
 
-    public BeginOidcSignIn(_navigator: IPageNavigator): void
+    public BeginOidcSignIn(_navigator: IPageNavigator, returnTo?: string): void
     {
         this.Begun++
+        this.Returns.push(returnTo)
     }
 }
 
@@ -40,9 +42,9 @@ class Kit
     public readonly Page = new FakePage()
     public readonly Vm: SignInPageViewModel
 
-    public constructor(methods: SignInMethod[] = [SignInMethod.Oidc, SignInMethod.Password])
+    public constructor(methods: SignInMethod[] = [SignInMethod.Oidc, SignInMethod.Password], returnTo: string | undefined = undefined)
     {
-        this.Vm = new SignInPageViewModel(new AppShellConfig({ ProductName: 'Platform Admin', SignInMethods: methods }), this.Client, this.Page)
+        this.Vm = new SignInPageViewModel(new AppShellConfig({ ProductName: 'Platform Admin', SignInMethods: methods }), this.Client, this.Page, returnTo)
     }
 
     public Fill(email: string = ' op@example.test ', password: string = 'pw'): void
@@ -173,5 +175,17 @@ describe('SignInPageViewModel', () =>
         assert.equal(kit.Client.Begun, 1)
         assert.equal(kit.Page.Reloads, 0)
         assert.equal(kit.Vm.IsBusy, true)
+    })
+
+    it('Sign in and Try again carry the page deep-link return path to the client', () =>
+    {
+        const kit = new Kit([SignInMethod.Oidc], '/?approval=abc')
+        kit.Vm.SignInCommand.Execute()
+        const retry = new Kit([SignInMethod.Oidc], '/?approval=abc')
+        retry.Vm.ShowSignInFailed('Sign-in did not complete.')
+        retry.Vm.RetryCommand.Execute()
+        const none = new Kit([SignInMethod.Oidc])
+        none.Vm.SignInCommand.Execute()
+        assert.deepEqual([...kit.Client.Returns, ...retry.Client.Returns, ...none.Client.Returns], ['/?approval=abc', '/?approval=abc', undefined])
     })
 })
