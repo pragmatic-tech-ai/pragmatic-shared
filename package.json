@@ -1,7 +1,7 @@
 {
   "name": "pragmatic-shared",
   "private": true,
-  "description": "The platform packages shared by the Pragmatic containers: identity contracts, realm services, stores, identity sources, per-realm adapters, component descriptors, component configuration (repository, applied object, runtime reader), the hive agent channel protocol (enrolment, signed intents, approvals, reports, placements, tunnel control), the application host, the public-edge contracts (entitlements, ledger, customer API), the application shell, the release toolkit, the Kubernetes client layer, the platform edge link, structured logging, the tenant plane both admin consoles run (transitional) and what the environment server and gateway share.",
+  "description": "The platform packages shared by the Pragmatic containers: identity contracts, realm services, stores, identity sources, per-realm adapters, component descriptors, component configuration (repository, applied object, runtime reader), the hive agent channel protocol (enrolment, signed intents, approvals, reports, placements, tunnel control), the application host, outbound mail (SMTP and the approval notifier), the public-edge contracts (entitlements, ledger, customer API), the application shell, the release toolkit, the Kubernetes client layer, the platform edge link, structured logging, the tenant plane both admin consoles run (transitional) and what the environment server and gateway share.",
   "repository": {
     "type": "git",
     "url": "https://github.com/pragmatic-tech-ai/pragmatic-shared.git"
