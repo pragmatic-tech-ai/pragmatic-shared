@@ -1,0 +1,76 @@
+import { GraphNodeVM } from "./graph-node-vm.js";
+import { GraphViewerDocument } from "./graph-viewer-document.js";
+import { DataTemplate, Dock, DockPanel, MeasurementFidelity, Orientation, StackPanel, TextAlignment, TextBlock, TextWrapping } from "@pragmatic-tech-ai/mural/basic";
+import { Board } from "@pragmatic-tech-ai/mural/framework/board/board.js";
+import { Button, ButtonVariant } from "@pragmatic-tech-ai/mural/framework/buttons/button.js";
+import { DataContextBinding, DynamicResource, HorizontalAlignment, ResourceDictionary, Thickness } from "@pragmatic-tech-ai/mural/runtime";
+
+
+const _gate_GraphViewerResources = Symbol("GraphViewerResources.ctor");
+export class GraphViewerResources extends ResourceDictionary {
+    constructor(_g) {
+        super();
+        if (_g !== _gate_GraphViewerResources) {
+            throw new Error("GraphViewerResources is private — use GraphViewerResources.Clone()");
+        }
+    }
+    static Clone() {
+        const t = new GraphViewerResources(_gate_GraphViewerResources);
+        const _tmpl0 = new DataTemplate((_data) => {
+            let _board1;
+            const _dockPanel2 = new DockPanel();
+            _dockPanel2.set_property_value(DockPanel.LastChildFillKey, true);
+            const _stackPanel3 = new StackPanel();
+            _stackPanel3.set_property_value(DockPanel.DockKey, Dock.Top);
+            _stackPanel3.set_property_value(StackPanel.OrientationKey, Orientation.Horizontal);
+            _stackPanel3.set_property_value(StackPanel.HorizontalAlignmentKey, HorizontalAlignment.Right);
+            _stackPanel3.set_property_value(StackPanel.MarginKey, new Thickness(8, 6, 8, 6));
+            const _button4 = new Button();
+            _button4.set_property_value(Button.VariantKey, ButtonVariant.Text);
+            _button4.set_property_value(Button.CommandKey, DataContextBinding(_button4, "RefreshCommand"));
+            const _textBlock5 = new TextBlock();
+            _textBlock5.set_property_value(TextBlock.TextKey, "Refresh");
+            _button4.Content = _textBlock5;
+            _stackPanel3.AddChild(_button4);
+            _dockPanel2.AddChild(_stackPanel3);
+            _board1 = new Board();
+            _board1.Name = "canvas";
+            _board1.set_property_value(Board.ItemsSourceKey, DataContextBinding(_board1, "Nodes"));
+            _board1.set_property_value(Board.ConnectorsKey, DataContextBinding(_board1, "Connectors"));
+            _board1.set_property_value(Board.ItemsPanelKey, DynamicResource(_board1, "BoardCanvasPanel"));
+            _board1.set_property_value(Board.CameraEnabledKey, true);
+            _board1.set_property_value(Board.SelectionResizeEnabledKey, false);
+            _board1.set_property_value(Board.ConnectorInteractionsEnabledKey, false);
+            _board1.set_property_value(Board.AlignmentGuidesEnabledKey, false);
+            _board1.set_property_value(Board.RulersVisibleKey, false);
+            _dockPanel2.AddChild(_board1);
+            return _dockPanel2;
+        }, GraphViewerDocument);
+        t.Set(GraphViewerDocument, _tmpl0);
+        const _tmpl6 = new DataTemplate((_data) => {
+            const _stackPanel7 = new StackPanel();
+            _stackPanel7.set_property_value(StackPanel.OrientationKey, Orientation.Vertical);
+            _stackPanel7.set_property_value(StackPanel.HorizontalAlignmentKey, HorizontalAlignment.Center);
+            const _textBlock8 = new TextBlock();
+            _textBlock8.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock8, "Label"));
+            _textBlock8.set_property_value(TextBlock.StyleKey, DynamicResource(_textBlock8, "BodySm"));
+            _textBlock8.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock8, "Fg1"));
+            _textBlock8.set_property_value(TextBlock.TextWrappingKey, TextWrapping.Wrap);
+            _textBlock8.set_property_value(TextBlock.MaxWidthKey, 140);
+            _textBlock8.set_property_value(TextBlock.TextAlignmentKey, TextAlignment.Center);
+            _textBlock8.set_property_value(TextBlock.MeasurementFidelityKey, MeasurementFidelity.Exact);
+            _textBlock8.set_property_value(TextBlock.HorizontalAlignmentKey, HorizontalAlignment.Center);
+            _stackPanel7.AddChild(_textBlock8);
+            const _textBlock9 = new TextBlock();
+            _textBlock9.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock9, "Concept"));
+            _textBlock9.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock9, "Fg2"));
+            _textBlock9.set_property_value(TextBlock.TextAlignmentKey, TextAlignment.Center);
+            _textBlock9.set_property_value(TextBlock.HorizontalAlignmentKey, HorizontalAlignment.Center);
+            _textBlock9.set_property_value(TextBlock.MarginKey, new Thickness(0, 2, 0, 0));
+            _stackPanel7.AddChild(_textBlock9);
+            return _stackPanel7;
+        }, GraphNodeVM);
+        t.Set(GraphNodeVM, _tmpl6);
+        return t;
+    }
+}

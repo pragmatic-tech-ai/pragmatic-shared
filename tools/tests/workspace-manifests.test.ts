@@ -91,9 +91,9 @@ describe('workspace manifests', () =>
 {
     const packages = Workspace.Packages();
 
-    it('lists the thirty-one packages', () =>
+    it('lists the thirty-two packages', () =>
     {
-        assert.equal(packages.length, 31);
+        assert.equal(packages.length, 32);
     });
 
     it('lists the six packages lifted out of pragmatic-server with Apache-2.0 and the workspace version', () =>
@@ -165,6 +165,7 @@ describe('workspace manifests', () =>
             'pragmatic-platform-link': [],
             'pragmatic-graph-contracts': [],
             'pragmatic-graph-connection': [],
+            'pragmatic-graph-ui': ['@pragmatic-tech-ai/mural', '@pragmatic-tech-ai/todl-runtime'],
             'pragmatic-env-cluster': ['@opentelemetry/api'],
         };
         for (const [name, singletons] of Object.entries(expected))
