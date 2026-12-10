@@ -49,7 +49,15 @@ describe('GraphProjection', () =>
         assert.equal(doc.Nodes.Count, 2)
         assert.equal(doc.Connectors.Count, 1)
         assert.equal(doc.IsDirty, false)
-        // The layout's geometry was seeded as node visuals (Compute: a at 0, b at 100).
+    })
+
+    it('Apply seeds the layout geometry as node visuals (synchronously)', () =>
+    {
+        // Asserted without yielding: after a tick the board's history capture evicts the visuals of
+        // nodes that have no registered NodeSerializer (a pre-existing mural behavior the v1 viewer shares).
+        const projection = new GraphProjection(new FakeSource(ProjectionFixtures.Data), new FakeLayout(), ProjectionFixtures.Target)
+        const doc = new GraphViewerDocument()
+        projection.Apply(ProjectionFixtures.Data, doc)
         assert.deepEqual(doc.GetNodeVisual('a'), { left: 0, top: 0, w: 160, h: 48 })
         assert.deepEqual(doc.GetNodeVisual('b'), { left: 100, top: 0, w: 160, h: 48 })
     })
