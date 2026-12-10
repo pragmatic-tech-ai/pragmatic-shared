@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { GraphTarget } from '@pragmatic-tech-ai/pragmatic-graph-contracts';
+import type { CypherCellDto, CypherParamValue, CypherQueryPageDto, PageParams } from '@pragmatic-tech-ai/pragmatic-protocol/browser';
+import type { ICypherTransport } from '../cypher-transport.js';
+import { GraphCypherSource } from '../graph-cypher-source.js';
+
+// A fake transport that returns a scripted sequence of pages and records each call, so
+// GraphCypherSource is tested without a live relay.
+class FakeTransport implements ICypherTransport
+{
+    public readonly Calls: { cypher: string; page: PageParams | undefined; target: GraphTarget }[] = [];
+
+    public constructor(private readonly pages: CypherQueryPageDto[])
+    {
+    }
+
+    public Cypher(target: GraphTarget, cypher: string, _params?: { readonly [k: string]: CypherParamValue }, page?: PageParams): Promise<CypherQueryPageDto>
+    {
+        this.Calls.push({ cypher, page, target });
+        // Page 0 for the first (cursorless) call, then follow nextCursor by index.
+        const index = page?.cursor === undefined ? 0 : Number(page.cursor);
+        return Promise.resolve(this.pages[index] ?? { items: [], columns: ['n'], truncated: false });
+    }
+}
+
+class Cells
+{
+    public static Node(id: string, concept: string, label: string, refs: { [k: string]: string[] } = {}): CypherCellDto[]
+    {
+        return [{ $node: { id, concept, label, fields: {}, refs } } as unknown as CypherCellDto];
+    }
+}
+
+const Target: GraphTarget = { Name: 'env', Source: 'console' };
+
+describe('GraphCypherSource.LoadGraph', () =>
+{
+    it('maps paged node cells into nodes and their refs into edges, following the cursor', async () =>
+    {
+        const transport = new FakeTransport([
+            { items: [Cells.Node('a', 'actor', 'Alice', { knows: ['b'] })], columns: ['n'], truncated: false, nextCursor: '1' },
+            { items: [Cells.Node('b', 'actor', 'Bob')], columns: ['n'], truncated: false },
+        ]);
+
+        const data = await new GraphCypherSource(transport).LoadGraph(Target);
+
+        assert.deepEqual(data.Nodes.map(node => node.Id).sort(), ['a', 'b']);
+        const alice = data.Nodes.find(node => node.Id === 'a');
+        assert.equal(alice?.Concept, 'actor');
+        assert.equal(alice?.Label, 'Alice');
+        assert.deepEqual(data.Edges, [{ From: 'a', Type: 'knows', To: 'b' }]);
+        assert.equal(transport.Calls.length, 2);
+        assert.equal(transport.Calls[0].cypher, 'MATCH (n) RETURN n');
+        assert.equal(transport.Calls[0].page, undefined);
+        assert.deepEqual(transport.Calls[1].page, { cursor: '1' });
+        assert.equal(transport.Calls[1].target, Target);
+    });
+
+    it('returns empty GraphData for an empty graph', async () =>
+    {
+        const source = new GraphCypherSource(new FakeTransport([{ items: [], columns: ['n'], truncated: false }]));
+        const data = await source.LoadGraph(Target);
+        assert.deepEqual(data.Nodes, []);
+        assert.deepEqual(data.Edges, []);
+    });
+
+    it('skips rows that are not node cells', async () =>
+    {
+        const source = new GraphCypherSource(new FakeTransport([{ items: [[42 as unknown as CypherCellDto]], columns: ['n'], truncated: false }]));
+        const data = await source.LoadGraph(Target);
+        assert.deepEqual(data.Nodes, []);
+    });
+});

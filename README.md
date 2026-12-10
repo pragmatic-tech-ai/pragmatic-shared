@@ -34,6 +34,8 @@ The platform packages shared by the Pragmatic containers, under their `pragmatic
 | `pragmatic-kube` | pragmatic-server Kubernetes client files | the Kubernetes client layer: the API client over the in-cluster service account and its HTTPS transport, the kubectl seam, the API-backed kubectl; no dependencies |
 | `pragmatic-platform-link` | pragmatic-server edge/console link files | the platform edge to platform admin console link: internal API routes, client and secret link, the agent channel contract and host, the desktop discovery contract and endpoint, the shared HTTP helpers |
 | `pragmatic-observability` | pragmatic-server `src/observability` | structured logging (`StructuredLogger`, `NullLogger`); no dependencies |
+| `pragmatic-graph-contracts` | Plexus graph-viewer | the pure contracts of the graph data subsystem: `GraphData` shapes, `IGraphSource`, `IGraphLayout`, the neutral `GraphTarget`; no dependencies |
+| `pragmatic-graph-connection` | Plexus graph-viewer | the Cypher data source: `GraphCypherSource` over an injected transport, a protocol-client transport; browser-safe root entry, `./node` wires `ws` |
 | `pragmatic-tenant-plane` | *(retired by C5.3)* | **removed from this workspace**; folded back into `pragmatic-tenant-admin`. Its last published version `0.29.0` stays on GitHub Packages (which cannot deprecate) for consumers still on it. |
 | `pragmatic-env-cluster` | pragmatic-server env-server / gateway shared files | what the environment server and the environment gateway share: cluster keys, machine headers and TLS, the server configuration loader and its types, access audit, health, rate limiting, OpenTelemetry observability, request correlation, drain, `HostBootstrap` |
 

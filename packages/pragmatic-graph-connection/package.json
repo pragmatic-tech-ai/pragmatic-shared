@@ -1,0 +1,45 @@
+{
+  "name": "@pragmatic-tech-ai/pragmatic-graph-connection",
+  "version": "0.40.0",
+  "license": "Apache-2.0",
+  "description": "The Cypher data source of the graph data subsystem: GraphCypherSource reads an environment's live graph over an injected transport. The root entry is browser-safe; ./node wires the ws-backed protocol client.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pragmatic-tech-ai/pragmatic-shared.git",
+    "directory": "packages/pragmatic-graph-connection"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pragmatic-tech-ai/pragmatic-graph-contracts": "0.40.0",
+    "@pragmatic-tech-ai/pragmatic-protocol": "^0.14.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.0"
+  }
+}
