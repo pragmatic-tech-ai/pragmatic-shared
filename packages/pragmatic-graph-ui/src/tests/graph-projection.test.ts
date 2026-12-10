@@ -49,6 +49,9 @@ describe('GraphProjection', () =>
         assert.equal(doc.Nodes.Count, 2)
         assert.equal(doc.Connectors.Count, 1)
         assert.equal(doc.IsDirty, false)
+        // The layout's geometry was seeded as node visuals (Compute: a at 0, b at 100).
+        assert.deepEqual(doc.GetNodeVisual('a'), { left: 0, top: 0, w: 160, h: 48 })
+        assert.deepEqual(doc.GetNodeVisual('b'), { left: 100, top: 0, w: 160, h: 48 })
     })
 
     it('re-projecting replaces the previous content', async () =>

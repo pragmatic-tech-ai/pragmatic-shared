@@ -165,6 +165,7 @@ describe('workspace manifests', () =>
             'pragmatic-platform-link': [],
             'pragmatic-graph-contracts': [],
             'pragmatic-graph-connection': [],
+            // todl-runtime has no direct import here: mural requires it as its runtime singleton, so a package peering on mural co-declares it (file: peer) to keep the host on ONE instance, as pragmatic-app-shell does. Do not drop it.
             'pragmatic-graph-ui': ['@pragmatic-tech-ai/mural', '@pragmatic-tech-ai/todl-runtime'],
             'pragmatic-env-cluster': ['@opentelemetry/api'],
         };
