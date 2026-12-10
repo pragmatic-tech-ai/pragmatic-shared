@@ -26,13 +26,13 @@ class FakeTransport implements ICypherTransport
 
 class Cells
 {
+    public static readonly Target: GraphTarget = { Name: 'env', Source: 'console' };
+
     public static Node(id: string, concept: string, label: string, refs: { [k: string]: string[] } = {}): CypherCellDto[]
     {
         return [{ $node: { id, concept, label, fields: {}, refs } } as unknown as CypherCellDto];
     }
 }
-
-const Target: GraphTarget = { Name: 'env', Source: 'console' };
 
 describe('GraphCypherSource.LoadGraph', () =>
 {
@@ -43,7 +43,7 @@ describe('GraphCypherSource.LoadGraph', () =>
             { items: [Cells.Node('b', 'actor', 'Bob')], columns: ['n'], truncated: false },
         ]);
 
-        const data = await new GraphCypherSource(transport).LoadGraph(Target);
+        const data = await new GraphCypherSource(transport).LoadGraph(Cells.Target);
 
         assert.deepEqual(data.Nodes.map(node => node.Id).sort(), ['a', 'b']);
         const alice = data.Nodes.find(node => node.Id === 'a');
@@ -54,13 +54,13 @@ describe('GraphCypherSource.LoadGraph', () =>
         assert.equal(transport.Calls[0].cypher, 'MATCH (n) RETURN n');
         assert.equal(transport.Calls[0].page, undefined);
         assert.deepEqual(transport.Calls[1].page, { cursor: '1' });
-        assert.equal(transport.Calls[1].target, Target);
+        assert.equal(transport.Calls[1].target, Cells.Target);
     });
 
     it('returns empty GraphData for an empty graph', async () =>
     {
         const source = new GraphCypherSource(new FakeTransport([{ items: [], columns: ['n'], truncated: false }]));
-        const data = await source.LoadGraph(Target);
+        const data = await source.LoadGraph(Cells.Target);
         assert.deepEqual(data.Nodes, []);
         assert.deepEqual(data.Edges, []);
     });
@@ -68,7 +68,7 @@ describe('GraphCypherSource.LoadGraph', () =>
     it('skips rows that are not node cells', async () =>
     {
         const source = new GraphCypherSource(new FakeTransport([{ items: [[42 as unknown as CypherCellDto]], columns: ['n'], truncated: false }]));
-        const data = await source.LoadGraph(Target);
+        const data = await source.LoadGraph(Cells.Target);
         assert.deepEqual(data.Nodes, []);
     });
 });
