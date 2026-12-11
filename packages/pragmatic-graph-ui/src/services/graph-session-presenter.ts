@@ -51,6 +51,7 @@ export class GraphSessionPresenter
         this.doc.MarkClean()
     }
 
+    // Deliberate: collapsed nodes keep their visual in the document store, so a re-added node returns to its old position (stable layout). Prune stale visuals later only if save-file bloat matters.
     // Geometry of nodes currently on the board, read from the document's visual store.
     private ReadExistingGeometry(): Map<string, NodeGeometry>
     {

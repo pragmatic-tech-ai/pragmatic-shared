@@ -86,4 +86,32 @@ describe('GraphSessionPresenter', () =>
         session.AddExpansion('a', { Nodes: [Fixtures.Node('b')], Edges: [] })
         assert.equal(doc.Nodes.Count, 1)
     })
+
+    it('bind_is_idempotent', () =>
+    {
+        const session = new GraphSession()
+        session.Seed({ Nodes: [Fixtures.Node('a')], Edges: [] })
+        const layout = new FakeLayout()
+        const presenter = new GraphSessionPresenter(session, new GraphViewerDocument(), layout)
+        presenter.Bind()
+        presenter.Bind()
+        assert.equal(session.Changed.subscriberCount, 1)
+        const before = layout.ExistingCalls.length
+        session.Pin('a')
+        assert.equal(layout.ExistingCalls.length, before + 1)
+    })
+
+    it('bind_after_dispose_resubscribes', () =>
+    {
+        const session = new GraphSession()
+        session.Seed({ Nodes: [Fixtures.Node('a')], Edges: [] })
+        const doc = new GraphViewerDocument()
+        const presenter = new GraphSessionPresenter(session, doc, new FakeLayout())
+        presenter.Bind()
+        presenter.Dispose()
+        presenter.Bind()
+        assert.equal(session.Changed.subscriberCount, 1)
+        session.AddExpansion('a', { Nodes: [Fixtures.Node('b')], Edges: [] })
+        assert.equal(doc.Nodes.Count, 2)
+    })
 })
