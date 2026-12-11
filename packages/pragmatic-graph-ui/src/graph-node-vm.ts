@@ -11,6 +11,9 @@ export class GraphNodeVM extends NodeViewModel
     public static readonly LabelKey = MuralBase.RegisterProperty<string>(GraphNodeVM, 'Label', '', MetaData.None);
     public static readonly ConceptKey = MuralBase.RegisterProperty<string>(GraphNodeVM, 'Concept', '', MetaData.None);
 
+    private static readonly KeyFieldVisibilityProperty = 'KeyFieldVisibility';
+    private static readonly CollapsedValue = 'Collapsed';
+    private static readonly VisibleValue = 'Visible';
     public static readonly KeyFieldKey = MuralBase.RegisterProperty<string>(GraphNodeVM, 'KeyField', '', MetaData.None);
 
     public get Label(): string
@@ -41,6 +44,17 @@ export class GraphNodeVM extends NodeViewModel
 
     public set KeyField(value: string)
     {
+        const old = this.KeyFieldVisibility;
         this.set_property_value(GraphNodeVM.KeyFieldKey, value);
+        if (old !== this.KeyFieldVisibility)
+        {
+            this.RaisePropertyChanged(GraphNodeVM.KeyFieldVisibilityProperty, old, this.KeyFieldVisibility);
+        }
+    }
+
+    // Collapses the tile's key-field row when there is no key field (a Visibility enum value by name).
+    public get KeyFieldVisibility(): string
+    {
+        return this.KeyField === '' ? GraphNodeVM.CollapsedValue : GraphNodeVM.VisibleValue;
     }
 }

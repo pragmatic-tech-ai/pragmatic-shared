@@ -163,7 +163,7 @@ describe('GraphCypherSource properties', () =>
 
 describe('GraphCypherSource.LoadEntity', () =>
 {
-    it('load_entity_fetches_full_node_by_id_with_its_edges', async () =>
+    it('load_entity_fetches_full_node_by_id_with_its_outgoing_edges', async () =>
     {
         const transport = new FakeTransport([
             { items: [Cells.Node('p1', 'contoso.Product', 'Widget', { madeBy: ['v1'] }, { sku: { value: 'W-1', definitionOrigin: 'C', valueOrigin: 'C' } })], columns: ['n'], truncated: false },

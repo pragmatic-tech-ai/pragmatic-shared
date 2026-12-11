@@ -20,3 +20,4 @@ export {
 export { NodeDetailSurface } from './services/node-detail-surface.js'
 export { GenericNodeDetail } from './generic-node-detail.js'
 export { GenericDetailEntry } from './generic-detail-entry.js'
+export { GraphDetailPresenter } from './services/graph-detail-presenter.js'

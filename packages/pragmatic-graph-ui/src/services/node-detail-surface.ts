@@ -17,6 +17,7 @@ export class NodeDetailSurface extends Observable
     private static readonly TemplateProperty = 'Template'
     private static readonly IsLoadingProperty = 'IsLoading'
     private static readonly ErrorProperty = 'Error'
+    private static readonly NodeNotFound = 'Node not found'
     private static readonly UnknownError = 'Failed to load the node'
 
     // Refs are not followed from the detail form; a graph-backed host is a later enhancement.
@@ -67,8 +68,8 @@ export class NodeDetailSurface extends Observable
             this.Present(new GenericNodeDetail(node), this.genericTemplate, false, undefined)
             return
         }
-        this.SetLoading(true)
-        this.SetError(undefined)
+        this.ChangeLoading(true)
+        this.ChangeError(undefined)
         let data: GraphData
         try
         {
@@ -86,7 +87,13 @@ export class NodeDetailSurface extends Observable
         {
             return
         }
-        const full = data.Nodes.find(candidate => candidate.Id === node.Id) ?? node
+        const full = data.Nodes.find(candidate => candidate.Id === node.Id)
+        if (full === undefined)
+        {
+            // Deleted / not found: never build a package form from the lossy working-set node.
+            this.Present(new GenericNodeDetail(node, false), this.genericTemplate, false, NodeDetailSurface.NodeNotFound)
+            return
+        }
         const entity = new ReflectedEntity(NodeDetailSurface.NoHost, new GraphNodeEntityReader(full, data.Edges))
         this.Present(presentation.CreateVm(entity), presentation.FormTemplate, false, undefined)
     }
@@ -98,12 +105,15 @@ export class NodeDetailSurface extends Observable
         this.content = content
         this.template = template
         this.RaisePropertyChanged(NodeDetailSurface.ContentProperty, oldContent, content)
-        this.RaisePropertyChanged(NodeDetailSurface.TemplateProperty, oldTemplate, template)
-        this.SetError(error)
-        this.SetLoading(isLoading)
+        if (oldTemplate !== template)
+        {
+            this.RaisePropertyChanged(NodeDetailSurface.TemplateProperty, oldTemplate, template)
+        }
+        this.ChangeError(error)
+        this.ChangeLoading(isLoading)
     }
 
-    private SetLoading(value: boolean): void
+    private ChangeLoading(value: boolean): void
     {
         const old = this.isLoading
         this.isLoading = value
@@ -113,7 +123,7 @@ export class NodeDetailSurface extends Observable
         }
     }
 
-    private SetError(value: string | undefined): void
+    private ChangeError(value: string | undefined): void
     {
         const old = this.error
         this.error = value

@@ -2,7 +2,8 @@ import { GenericDetailEntry } from "./generic-detail-entry.js";
 import { GenericNodeDetail } from "./generic-node-detail.js";
 import { GraphNodeVM } from "./graph-node-vm.js";
 import { GraphViewerDocument } from "./graph-viewer-document.js";
-import { DataTemplate, Dock, DockPanel, MeasurementFidelity, Orientation, StackPanel, TextAlignment, TextBlock, TextWrapping } from "@pragmatic-tech-ai/mural/basic";
+import { NodeDetailSurface } from "./services/node-detail-surface.js";
+import { ContentPresenter, DataTemplate, Dock, DockPanel, MeasurementFidelity, Orientation, StackPanel, TextAlignment, TextBlock, TextWrapping } from "@pragmatic-tech-ai/mural/basic";
 import { ItemsControl } from "@pragmatic-tech-ai/mural/framework/base/items-control.js";
 import { Board } from "@pragmatic-tech-ai/mural/framework/board/board.js";
 import { Button, ButtonVariant } from "@pragmatic-tech-ai/mural/framework/buttons/button.js";
@@ -73,6 +74,7 @@ export class GraphViewerResources extends ResourceDictionary {
             _stackPanel7.AddChild(_textBlock9);
             const _textBlock10 = new TextBlock();
             _textBlock10.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock10, "KeyField"));
+            _textBlock10.set_property_value(TextBlock.VisibilityKey, DataContextBinding(_textBlock10, "KeyFieldVisibility"));
             _textBlock10.set_property_value(TextBlock.StyleKey, DynamicResource(_textBlock10, "BodySm"));
             _textBlock10.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock10, "Fg1"));
             _textBlock10.set_property_value(TextBlock.TextAlignmentKey, TextAlignment.Center);
@@ -103,20 +105,27 @@ export class GraphViewerResources extends ResourceDictionary {
         }, GenericNodeDetail);
         t.Set(GenericNodeDetail, _tmpl11);
         const _tmpl16 = new DataTemplate((_data) => {
-            const _stackPanel17 = new StackPanel();
-            _stackPanel17.set_property_value(StackPanel.OrientationKey, Orientation.Horizontal);
-            const _textBlock18 = new TextBlock();
-            _textBlock18.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock18, "Name"));
-            _textBlock18.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock18, "Fg2"));
-            _textBlock18.set_property_value(TextBlock.MarginKey, new Thickness(0, 0, 8, 0));
-            _stackPanel17.AddChild(_textBlock18);
-            const _textBlock19 = new TextBlock();
-            _textBlock19.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock19, "Value"));
-            _textBlock19.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock19, "Fg1"));
-            _stackPanel17.AddChild(_textBlock19);
-            return _stackPanel17;
+            const _contentPresenter17 = new ContentPresenter();
+            _contentPresenter17.set_property_value(ContentPresenter.ContentKey, DataContextBinding(_contentPresenter17, "Content"));
+            _contentPresenter17.set_property_value(ContentPresenter.ContentTemplateKey, DataContextBinding(_contentPresenter17, "Template"));
+            return _contentPresenter17;
+        }, NodeDetailSurface);
+        t.Set(NodeDetailSurface, _tmpl16);
+        const _tmpl18 = new DataTemplate((_data) => {
+            const _stackPanel19 = new StackPanel();
+            _stackPanel19.set_property_value(StackPanel.OrientationKey, Orientation.Horizontal);
+            const _textBlock20 = new TextBlock();
+            _textBlock20.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock20, "Name"));
+            _textBlock20.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock20, "Fg2"));
+            _textBlock20.set_property_value(TextBlock.MarginKey, new Thickness(0, 0, 8, 0));
+            _stackPanel19.AddChild(_textBlock20);
+            const _textBlock21 = new TextBlock();
+            _textBlock21.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock21, "Value"));
+            _textBlock21.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock21, "Fg1"));
+            _stackPanel19.AddChild(_textBlock21);
+            return _stackPanel19;
         }, GenericDetailEntry);
-        t.Set(GenericDetailEntry, _tmpl16);
+        t.Set(GenericDetailEntry, _tmpl18);
         return t;
     }
 }

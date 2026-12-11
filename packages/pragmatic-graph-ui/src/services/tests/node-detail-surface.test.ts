@@ -39,6 +39,7 @@ class FakeSource implements IGraphSource
     public readonly EntityCalls: string[] = []
     public Fail: Error | undefined
     public Gate: Promise<void> | undefined
+    public Result: GraphData | undefined
 
     public LoadGraph(_t: GraphTarget): Promise<GraphData> { return Promise.resolve({ Nodes: [], Edges: [] }) }
     public LoadRoots(_t: GraphTarget): Promise<GraphData> { return Promise.resolve({ Nodes: [], Edges: [] }) }
@@ -56,6 +57,10 @@ class FakeSource implements IGraphSource
         {
             throw this.Fail
         }
+        if (this.Result !== undefined)
+        {
+            return this.Result
+        }
         return { Nodes: [Fixtures.FullProduct], Edges: [{ From: 'p1', Type: 'madeBy', To: 'v1' }] }
     }
 }
@@ -66,6 +71,7 @@ class Fixtures
     public static readonly LossyProduct: GraphNodeData = { Id: 'p1', Concept: 'contoso.Product', Label: 'Widget', Properties: {} }
     public static readonly FullProduct: GraphNodeData = { Id: 'p1', Concept: 'contoso.Product', Label: 'Widget', Properties: { sku: 'W-1', price: 9 } }
     public static readonly GenericTemplate = {} as DataTemplate
+    public static readonly NullConcept: GraphNodeData = { Id: 'n1', Concept: null, Label: 'Nothing', Properties: {} }
     public static readonly Unknown: GraphNodeData = { Id: 'u1', Concept: 'other.Thing', Label: 'Thing', Properties: { colour: 'red' } }
 
     public static Make(source: FakeSource): { surface: NodeDetailSurface; presentation: ProductPresentation }
@@ -163,5 +169,75 @@ describe('NodeDetailSurface', () =>
         }
         // Nothing was written back to the source: only reads were issued.
         assert.deepEqual(source.EntityCalls, [])
+    })
+    it('detail_empty_load_result_is_not_found_not_half_form', async () =>
+    {
+        const source = new FakeSource()
+        source.Result = { Nodes: [], Edges: [] }
+        const { surface } = Fixtures.Make(source)
+        await surface.ShowFor(Fixtures.LossyProduct)
+        assert.equal(surface.Error, 'Node not found')
+        assert.ok(!(surface.Content instanceof ProductVm))
+        assert.equal(surface.Template, Fixtures.GenericTemplate)
+        assert.equal(surface.IsLoading, false)
+    })
+
+    it('detail_null_concept_is_generic_without_fetch', async () =>
+    {
+        const source = new FakeSource()
+        const { surface } = Fixtures.Make(source)
+        await surface.ShowFor(Fixtures.NullConcept)
+        assert.deepEqual(source.EntityCalls, [])
+        assert.ok(surface.Content instanceof GenericNodeDetail)
+        assert.equal(surface.Template, Fixtures.GenericTemplate)
+    })
+
+    it('detail_stale_resolution_does_not_clobber_newer_show', async () =>
+    {
+        const slow = new FakeSource()
+        let release!: () => void
+        slow.Gate = new Promise<void>(resolve => { release = resolve })
+        const { surface } = Fixtures.Make(slow)
+        const first = surface.ShowFor(Fixtures.LossyProduct)
+        await surface.ShowFor(Fixtures.Unknown)
+        const generic = surface.Content
+        release()
+        await first
+        assert.equal(surface.Content, generic)
+        assert.equal(surface.IsLoading, false)
+    })
+
+    it('detail_stale_rejection_does_not_clobber_newer_show', async () =>
+    {
+        const slow = new FakeSource()
+        let release!: () => void
+        slow.Gate = new Promise<void>(resolve => { release = resolve })
+        slow.Fail = new Error('late')
+        const { surface } = Fixtures.Make(slow)
+        const first = surface.ShowFor(Fixtures.LossyProduct)
+        await surface.ShowFor(Fixtures.Unknown)
+        release()
+        await first
+        assert.equal(surface.Error, undefined)
+        assert.ok(surface.Content instanceof GenericNodeDetail)
+    })
+
+    it('detail_exposes_no_write_path', async () =>
+    {
+        const source = new FakeSource()
+        const { surface } = Fixtures.Make(source)
+        await surface.ShowFor(Fixtures.LossyProduct)
+        const writeLike = /^(save|commit|write|apply|update|set|submit|persist|towriteop|delete|remove)/i
+        for (const target of [surface, surface.Content])
+        {
+            const names = new Set<string>()
+            for (let o: object | null = target; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o))
+            {
+                Object.getOwnPropertyNames(o).filter(n => typeof (target as Record<string, unknown>)[n] === 'function').forEach(n => names.add(n))
+            }
+            assert.deepEqual([...names].filter(n => writeLike.test(n)), [])
+        }
+        // Only reads were issued: a single by-id fetch, nothing else touched the source.
+        assert.deepEqual(source.EntityCalls, ['p1'])
     })
 })

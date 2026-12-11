@@ -11,7 +11,7 @@ export interface IGraphSource
     // The neighbors of `nodeId` (either direction) plus the edges connecting them to it, optionally
     // restricted to one relationship type. The node itself is not included in the result.
     LoadAdjacency(target: GraphTarget, nodeId: string, relationshipType?: string): Promise<GraphData>;
-    // The full node `nodeId` (all its fields) plus its incident edges, fetched by id. A board cell may
+    // The full node `nodeId` (all its fields) plus its outgoing edges (from the node's refs), fetched by id. A board cell may
     // be lossy; this is what a detail form builds its entity from.
     LoadEntity(target: GraphTarget, nodeId: string): Promise<GraphData>;
     // Runs a caller-supplied Cypher query verbatim and decodes the node results into GraphData.

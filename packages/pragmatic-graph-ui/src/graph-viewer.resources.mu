@@ -15,6 +15,7 @@
 
 import GraphViewerDocument from "./graph-viewer-document.js"
 import GraphNodeVM from "./graph-node-vm.js"
+import NodeDetailSurface from "./services/node-detail-surface.js"
 import GenericNodeDetail from "./generic-node-detail.js"
 import GenericDetailEntry from "./generic-detail-entry.js"
 
@@ -70,6 +71,7 @@ resources GraphViewerResources {
                   Margin              = (0,2,0,0) ]
             TextBlock
                 [ Text                = $KeyField,
+                  Visibility          = $KeyFieldVisibility,
                   Style               = @BodySm,
                   Foreground          = @Fg1,
                   TextAlignment       = Center,
@@ -87,6 +89,13 @@ resources GraphViewerResources {
             TextBlock [ Text = $Concept, Foreground = @Fg2, Margin = (0,2,0,8) ]
             ItemsControl [ ItemsSource = $Entries ]
         }
+    }
+
+    // ── Detail host ───────────────────────────────────────────────────────
+    // Presents the surface's current Content through the surface's current Template (the package
+    // form for a known concept, the generic property sheet otherwise).
+    DataTemplate [DataType = NodeDetailSurface] {
+        ContentPresenter [ Content = $Content, ContentTemplate = $Template ]
     }
 
     DataTemplate [DataType = GenericDetailEntry] {
