@@ -8,3 +8,11 @@ export { GraphQueryRunner, type GraphQueryResult } from './services/graph-query-
 export { GraphSessionPresenter } from './services/graph-session-presenter.js'
 export { ConceptPresentationRegistry, type IConceptPresentation } from './services/concept-presentation-registry.js'
 export { GraphSourceKey, GraphLayoutKey } from './keys.js'
+export {
+    PackagePresentationLoader,
+    type IPackagePresentationProvider,
+    type ILoadablePackage,
+    type CompiledPackageViews,
+    type IConceptViews,
+    type IConceptVmConstructor
+} from './services/package-presentation-loader.js'
