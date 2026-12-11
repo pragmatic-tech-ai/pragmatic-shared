@@ -56,29 +56,38 @@ export class GraphSession extends Observable
 
     public Collapse(sourceId: string): void
     {
-        if (sourceId !== GraphSession.SeedAnchor && sourceId !== GraphSession.PinAnchor)
+        let removed = false
+        for (const [id, set] of [...this.anchors])
         {
-            for (const [id, set] of [...this.anchors])
+            if (set.delete(sourceId))
             {
-                set.delete(sourceId)
-                if (set.size === 0)
-                {
-                    this.anchors.delete(id)
-                    this.nodes.delete(id)
-                }
+                removed = true
             }
-            this.PruneEdges()
+            if (set.size === 0)
+            {
+                this.anchors.delete(id)
+                this.nodes.delete(id)
+            }
         }
+        if (!removed)
+        {
+            return
+        }
+        this.PruneEdges()
         this.Changed.emit()
     }
 
     public Select(id: string | undefined): void
     {
-        this.selectedId = id
         if (id !== undefined)
         {
+            if (!this.nodes.has(id))
+            {
+                return
+            }
             this.AddAnchor(id, GraphSession.PinAnchor)
         }
+        this.selectedId = id
         this.Changed.emit()
     }
 
@@ -92,6 +101,7 @@ export class GraphSession extends Observable
     {
         for (const node of data.Nodes)
         {
+            // Keep-first: a re-expansion's fresher Label/Properties for an existing id are deliberately dropped.
             if (!this.nodes.has(node.Id))
             {
                 this.nodes.set(node.Id, node)

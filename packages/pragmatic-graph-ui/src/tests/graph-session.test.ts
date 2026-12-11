@@ -77,6 +77,39 @@ describe('GraphSession', () =>
         assert.deepEqual(Fakes.Ids(s), ['a'])
     })
 
+    it('non_seeded_cycle_retained_by_stale_cross_anchors', () =>
+    {
+        const s = new GraphSession()
+        s.Seed(Fakes.Data(['s']))
+        s.AddExpansion('s', Fakes.Data(['a'], [['s', 'a']]))
+        s.AddExpansion('a', Fakes.Data(['b'], [['a', 'b']]))
+        s.AddExpansion('b', Fakes.Data(['a'], [['b', 'a']]))
+        s.Collapse('s')
+        // Deliberate no-cascade behavior: the cycle's cross-anchors keep a,b alive (flagged for whole-branch review).
+        assert.deepEqual(Fakes.Ids(s), ['a', 'b', 's'])
+        assert.equal(s.Edges.length, 3)
+    })
+
+    it('select_of_absent_id_is_ignored', () =>
+    {
+        const s = new GraphSession()
+        s.Seed(Fakes.Data(['a']))
+        s.Select('a')
+        s.Select('ghost')
+        assert.equal(s.SelectedId, 'a')
+        assert.deepEqual(Fakes.Ids(s), ['a'])
+    })
+
+    it('collapse_of_unknown_source_does_not_raise_changed', () =>
+    {
+        const s = new GraphSession()
+        s.Seed(Fakes.Data(['a']))
+        let count = 0
+        s.Changed.subscribe(() => { count++ })
+        s.Collapse('nobody')
+        assert.equal(count, 0)
+    })
+
     it('seed_root_never_collapsed', () =>
     {
         const s = new GraphSession()
