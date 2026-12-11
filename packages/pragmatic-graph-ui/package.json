@@ -39,6 +39,7 @@
   },
   "peerDependencies": {
     "@pragmatic-tech-ai/mural": "file:../../../Mural",
+    "@pragmatic-tech-ai/todl": "file:../../../TODL",
     "@pragmatic-tech-ai/todl-runtime": "file:../../../todl-runtime"
   },
   "devDependencies": {
