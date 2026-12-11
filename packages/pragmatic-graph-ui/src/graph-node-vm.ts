@@ -11,6 +11,8 @@ export class GraphNodeVM extends NodeViewModel
     public static readonly LabelKey = MuralBase.RegisterProperty<string>(GraphNodeVM, 'Label', '', MetaData.None);
     public static readonly ConceptKey = MuralBase.RegisterProperty<string>(GraphNodeVM, 'Concept', '', MetaData.None);
 
+    public static readonly KeyFieldKey = MuralBase.RegisterProperty<string>(GraphNodeVM, 'KeyField', '', MetaData.None);
+
     public get Label(): string
     {
         return this.get_property_value(GraphNodeVM.LabelKey);
@@ -29,5 +31,16 @@ export class GraphNodeVM extends NodeViewModel
     public set Concept(value: string)
     {
         this.set_property_value(GraphNodeVM.ConceptKey, value);
+    }
+
+    // The one key field value shown on the compact tile (empty when the concept has none).
+    public get KeyField(): string
+    {
+        return this.get_property_value(GraphNodeVM.KeyFieldKey);
+    }
+
+    public set KeyField(value: string)
+    {
+        this.set_property_value(GraphNodeVM.KeyFieldKey, value);
     }
 }

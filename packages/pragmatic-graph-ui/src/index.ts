@@ -17,3 +17,6 @@ export {
     type PackagePresentationFailure,
     type IConceptVmFactory
 } from './services/package-presentation-loader.js'
+export { NodeDetailSurface } from './services/node-detail-surface.js'
+export { GenericNodeDetail } from './generic-node-detail.js'
+export { GenericDetailEntry } from './generic-detail-entry.js'

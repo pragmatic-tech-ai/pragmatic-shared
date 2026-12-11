@@ -15,6 +15,8 @@
 
 import GraphViewerDocument from "./graph-viewer-document.js"
 import GraphNodeVM from "./graph-node-vm.js"
+import GenericNodeDetail from "./generic-node-detail.js"
+import GenericDetailEntry from "./generic-detail-entry.js"
 
 resources GraphViewerResources {
     // ── Read-only canvas + header ─────────────────────────────────────────
@@ -45,7 +47,7 @@ resources GraphViewerResources {
     }
 
     // ── Read-only node tile ───────────────────────────────────────────────
-    // A label over its concept caption. No icon, no inline title editor, no
+    // A compact generic tile: a label over its concept caption and the one key field. No icon, no inline title editor, no
     // context menu — the viewer never mutates a node. Theme-adaptive ink (@Fg1 /
     // @Fg2) so it reads on the canvas surface in light and dark. MeasurementFidelity
     // = Exact matches the arch node tile so a long label wraps without shearing.
@@ -66,6 +68,31 @@ resources GraphViewerResources {
                   TextAlignment       = Center,
                   HorizontalAlignment = Center,
                   Margin              = (0,2,0,0) ]
+            TextBlock
+                [ Text                = $KeyField,
+                  Style               = @BodySm,
+                  Foreground          = @Fg1,
+                  TextAlignment       = Center,
+                  HorizontalAlignment = Center,
+                  Margin              = (0,2,0,0) ]
+        }
+    }
+
+    // ── Generic property sheet (detail fallback) ──────────────────────────
+    // Shown for a node whose concept has no package form: label, concept, then
+    // one name/value row per property. Read-only.
+    DataTemplate [DataType = GenericNodeDetail] {
+        StackPanel [ Orientation = Vertical, Margin = (8,8,8,8) ] {
+            TextBlock [ Text = $Label, Style = @BodySm, Foreground = @Fg1 ]
+            TextBlock [ Text = $Concept, Foreground = @Fg2, Margin = (0,2,0,8) ]
+            ItemsControl [ ItemsSource = $Entries ]
+        }
+    }
+
+    DataTemplate [DataType = GenericDetailEntry] {
+        StackPanel [ Orientation = Horizontal ] {
+            TextBlock [ Text = $Name, Foreground = @Fg2, Margin = (0,0,8,0) ]
+            TextBlock [ Text = $Value, Foreground = @Fg1 ]
         }
     }
 }

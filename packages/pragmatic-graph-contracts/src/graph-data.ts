@@ -7,7 +7,7 @@ export interface GraphNodeData
     readonly Id: string;
     readonly Concept: string | null;
     readonly Label: string;
-    readonly Properties: Record<string, unknown>;
+    readonly Properties: Record<string, string | number | boolean>;
 }
 
 export interface GraphEdgeData

@@ -28,9 +28,9 @@ class Cells
 {
     public static readonly Target: GraphTarget = { Name: 'env', Source: 'console' };
 
-    public static Node(id: string, concept: string, label: string, refs: { [k: string]: string[] } = {}): CypherCellDto[]
+    public static Node(id: string, concept: string, label: string, refs: { [k: string]: string[] } = {}, fields: { [k: string]: unknown } = {}): CypherCellDto[]
     {
-        return [{ $node: { id, concept, label, fields: {}, refs } } as unknown as CypherCellDto];
+        return [{ $node: { id, concept, label, fields, refs } } as unknown as CypherCellDto];
     }
 }
 
@@ -145,5 +145,37 @@ describe('GraphCypherSource.RunQuery', () =>
         assert.equal(transport.Calls[1].cypher, caller);
         assert.deepEqual(data.Nodes.map(node => node.Id).sort(), ['a', 'b']);
         assert.deepEqual(data.Edges, [{ From: 'a', Type: 'knows', To: 'b' }]);
+    });
+});
+
+describe('GraphCypherSource properties', () =>
+{
+    it('unwraps_field_snapshots_to_bare_scalars', async () =>
+    {
+        const wrapper = (value: unknown): unknown => ({ value, definitionOrigin: 'Component', valueOrigin: 'Component' });
+        const transport = new FakeTransport([
+            { items: [Cells.Node('a', 'actor', 'Alice', {}, { name: wrapper('Al'), age: wrapper(7), none: wrapper(null) })], columns: ['n'], truncated: false },
+        ]);
+        const data = await new GraphCypherSource(transport).LoadGraph(Cells.Target);
+        assert.deepEqual(data.Nodes[0].Properties, { name: 'Al', age: 7 });
+    });
+});
+
+describe('GraphCypherSource.LoadEntity', () =>
+{
+    it('load_entity_fetches_full_node_by_id_with_its_edges', async () =>
+    {
+        const transport = new FakeTransport([
+            { items: [Cells.Node('p1', 'contoso.Product', 'Widget', { madeBy: ['v1'] }, { sku: { value: 'W-1', definitionOrigin: 'C', valueOrigin: 'C' } })], columns: ['n'], truncated: false },
+        ]);
+
+        const data = await new GraphCypherSource(transport).LoadEntity(Cells.Target, 'p1');
+
+        assert.equal(transport.Calls.length, 1);
+        assert.match(transport.Calls[0].cypher, /WHERE s\.id = \$nodeId RETURN s AS n/);
+        assert.deepEqual(transport.Calls[0].params, { nodeId: 'p1' });
+        assert.deepEqual(data.Nodes.map(node => node.Id), ['p1']);
+        assert.deepEqual(data.Nodes[0].Properties, { sku: 'W-1' });
+        assert.deepEqual(data.Edges, [{ From: 'p1', Type: 'madeBy', To: 'v1' }]);
     });
 });

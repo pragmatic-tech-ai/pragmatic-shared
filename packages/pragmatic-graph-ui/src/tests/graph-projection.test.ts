@@ -20,6 +20,11 @@ class FakeSource implements IGraphSource
         return Promise.resolve(this.data)
     }
 
+    public LoadEntity(_target: GraphTarget, _nodeId: string): Promise<GraphData>
+    {
+        return Promise.resolve({ Nodes: [], Edges: [] })
+    }
+
     public LoadAdjacency(_target: GraphTarget, _nodeId: string, _relationshipType?: string): Promise<GraphData>
     {
         return Promise.resolve({ Nodes: [], Edges: [] })

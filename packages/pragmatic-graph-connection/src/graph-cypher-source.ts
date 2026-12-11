@@ -10,8 +10,9 @@ export class GraphCypherSource implements IGraphSource
 {
     private static readonly MatchAllNodes = 'MATCH (n) RETURN n';
     private static readonly MatchRootNodes = 'MATCH (n) WHERE NOT ()-->(n) RETURN n';
-    private static readonly MatchAdjacency = 'MATCH (s)-[r]-(n) WHERE s.id = $nodeId RETURN DISTINCT n UNION MATCH (s) WHERE s.id = $nodeId RETURN s AS n';
-    private static readonly MatchAdjacencyByType = 'MATCH (s)-[r]-(n) WHERE s.id = $nodeId AND type(r) = $relationshipType RETURN DISTINCT n UNION MATCH (s) WHERE s.id = $nodeId RETURN s AS n';
+    private static readonly MatchById = 'MATCH (s) WHERE s.id = $nodeId RETURN s AS n';
+    private static readonly MatchAdjacency = `MATCH (s)-[r]-(n) WHERE s.id = $nodeId RETURN DISTINCT n UNION ${GraphCypherSource.MatchById}`;
+    private static readonly MatchAdjacencyByType = `MATCH (s)-[r]-(n) WHERE s.id = $nodeId AND type(r) = $relationshipType RETURN DISTINCT n UNION ${GraphCypherSource.MatchById}`;
     private static readonly NodeIdParam = 'nodeId';
     private static readonly RelationshipTypeParam = 'relationshipType';
     private static readonly NodeColumn = 0;
@@ -50,6 +51,13 @@ export class GraphCypherSource implements IGraphSource
         };
     }
 
+    // The full node by id (all fields, plus its outgoing edges from the cell's refs). The board tile
+    // may carry a lossy cell; this is the by-id fetch the detail form builds its entity from.
+    public LoadEntity(target: GraphTarget, nodeId: string): Promise<GraphData>
+    {
+        return this.LoadByCypher(target, GraphCypherSource.MatchById, { [GraphCypherSource.NodeIdParam]: nodeId });
+    }
+
     // The caller's Cypher is forwarded unchanged; the result decodes through the same node-cell path.
     public RunQuery(target: GraphTarget, cypher: string): Promise<GraphData>
     {
@@ -73,7 +81,7 @@ export class GraphCypherSource implements IGraphSource
                 {
                     continue;
                 }
-                nodes.push({ Id: cell.id, Concept: cell.concept, Label: cell.label, Properties: { ...cell.fields } });
+                nodes.push({ Id: cell.id, Concept: cell.concept, Label: cell.label, Properties: GraphCypherSource.Unwrap(cell.fields) });
                 for (const [type, targets] of Object.entries(cell.refs))
                 {
                     for (const to of targets)
@@ -86,5 +94,20 @@ export class GraphCypherSource implements IGraphSource
         }
         while (cursor !== undefined);
         return { Nodes: nodes, Edges: edges };
+    }
+
+    // Each wire field is a { value, definitionOrigin, valueOrigin } wrapper; the graph data carries the
+    // bare scalar. A null value means "no value" and is omitted.
+    private static Unwrap(fields: { readonly [name: string]: { readonly value: string | number | boolean | null } }): Record<string, string | number | boolean>
+    {
+        const out: Record<string, string | number | boolean> = {};
+        for (const [name, snapshot] of Object.entries(fields))
+        {
+            if (snapshot.value !== null)
+            {
+                out[name] = snapshot.value;
+            }
+        }
+        return out;
     }
 }

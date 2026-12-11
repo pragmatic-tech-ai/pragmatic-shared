@@ -1,6 +1,9 @@
+import { GenericDetailEntry } from "./generic-detail-entry.js";
+import { GenericNodeDetail } from "./generic-node-detail.js";
 import { GraphNodeVM } from "./graph-node-vm.js";
 import { GraphViewerDocument } from "./graph-viewer-document.js";
 import { DataTemplate, Dock, DockPanel, MeasurementFidelity, Orientation, StackPanel, TextAlignment, TextBlock, TextWrapping } from "@pragmatic-tech-ai/mural/basic";
+import { ItemsControl } from "@pragmatic-tech-ai/mural/framework/base/items-control.js";
 import { Board } from "@pragmatic-tech-ai/mural/framework/board/board.js";
 import { Button, ButtonVariant } from "@pragmatic-tech-ai/mural/framework/buttons/button.js";
 import { DataContextBinding, DynamicResource, HorizontalAlignment, ResourceDictionary, Thickness } from "@pragmatic-tech-ai/mural/runtime";
@@ -68,9 +71,52 @@ export class GraphViewerResources extends ResourceDictionary {
             _textBlock9.set_property_value(TextBlock.HorizontalAlignmentKey, HorizontalAlignment.Center);
             _textBlock9.set_property_value(TextBlock.MarginKey, new Thickness(0, 2, 0, 0));
             _stackPanel7.AddChild(_textBlock9);
+            const _textBlock10 = new TextBlock();
+            _textBlock10.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock10, "KeyField"));
+            _textBlock10.set_property_value(TextBlock.StyleKey, DynamicResource(_textBlock10, "BodySm"));
+            _textBlock10.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock10, "Fg1"));
+            _textBlock10.set_property_value(TextBlock.TextAlignmentKey, TextAlignment.Center);
+            _textBlock10.set_property_value(TextBlock.HorizontalAlignmentKey, HorizontalAlignment.Center);
+            _textBlock10.set_property_value(TextBlock.MarginKey, new Thickness(0, 2, 0, 0));
+            _stackPanel7.AddChild(_textBlock10);
             return _stackPanel7;
         }, GraphNodeVM);
         t.Set(GraphNodeVM, _tmpl6);
+        const _tmpl11 = new DataTemplate((_data) => {
+            const _stackPanel12 = new StackPanel();
+            _stackPanel12.set_property_value(StackPanel.OrientationKey, Orientation.Vertical);
+            _stackPanel12.set_property_value(StackPanel.MarginKey, new Thickness(8, 8, 8, 8));
+            const _textBlock13 = new TextBlock();
+            _textBlock13.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock13, "Label"));
+            _textBlock13.set_property_value(TextBlock.StyleKey, DynamicResource(_textBlock13, "BodySm"));
+            _textBlock13.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock13, "Fg1"));
+            _stackPanel12.AddChild(_textBlock13);
+            const _textBlock14 = new TextBlock();
+            _textBlock14.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock14, "Concept"));
+            _textBlock14.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock14, "Fg2"));
+            _textBlock14.set_property_value(TextBlock.MarginKey, new Thickness(0, 2, 0, 8));
+            _stackPanel12.AddChild(_textBlock14);
+            const _itemsControl15 = new ItemsControl();
+            _itemsControl15.set_property_value(ItemsControl.ItemsSourceKey, DataContextBinding(_itemsControl15, "Entries"));
+            _stackPanel12.AddChild(_itemsControl15);
+            return _stackPanel12;
+        }, GenericNodeDetail);
+        t.Set(GenericNodeDetail, _tmpl11);
+        const _tmpl16 = new DataTemplate((_data) => {
+            const _stackPanel17 = new StackPanel();
+            _stackPanel17.set_property_value(StackPanel.OrientationKey, Orientation.Horizontal);
+            const _textBlock18 = new TextBlock();
+            _textBlock18.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock18, "Name"));
+            _textBlock18.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock18, "Fg2"));
+            _textBlock18.set_property_value(TextBlock.MarginKey, new Thickness(0, 0, 8, 0));
+            _stackPanel17.AddChild(_textBlock18);
+            const _textBlock19 = new TextBlock();
+            _textBlock19.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock19, "Value"));
+            _textBlock19.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock19, "Fg1"));
+            _stackPanel17.AddChild(_textBlock19);
+            return _stackPanel17;
+        }, GenericDetailEntry);
+        t.Set(GenericDetailEntry, _tmpl16);
         return t;
     }
 }
