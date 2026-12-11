@@ -1,6 +1,6 @@
 {
   "name": "@pragmatic-tech-ai/pragmatic-graph-connection",
-  "version": "0.42.0",
+  "version": "0.43.0",
   "license": "Apache-2.0",
   "description": "The Cypher data source of the graph data subsystem: GraphCypherSource reads an environment's live graph over an injected transport. The root entry is browser-safe; ./node wires the ws-backed protocol client.",
   "repository": {
@@ -34,7 +34,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pragmatic-tech-ai/pragmatic-graph-contracts": "0.42.0",
+    "@pragmatic-tech-ai/pragmatic-graph-contracts": "0.43.0",
     "@pragmatic-tech-ai/pragmatic-protocol": "^0.14.0"
   },
   "devDependencies": {

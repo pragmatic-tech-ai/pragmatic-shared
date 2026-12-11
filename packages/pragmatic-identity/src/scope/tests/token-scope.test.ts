@@ -5,7 +5,7 @@ import { Principal } from '../../core/principal.js'
 import { Realm } from '../../core/realm.js'
 import { AccessContext } from '../../authz/access-context.js'
 import { ResourceAuthorizationPolicy } from '../../authz/resource-authorization-policy.js'
-import { DevelopMethods, RunTestMethods, ScopedAccessContext, ScopedMethods, TokenScope, TokenScopeGate } from '../token-scope.js'
+import { DevelopMethods, InspectMethods, RunTestMethods, ScopedAccessContext, ScopedMethods, TokenScope, TokenScopeGate } from '../token-scope.js'
 
 class ScopeFixture
 {
@@ -52,5 +52,21 @@ describe('TokenScopeGate', () =>
         assert.equal(scoped.Principal, session.Principal)
         assert.equal(TokenScopeGate.ForContext(scoped).Allows(ScopedMethods.GraphLoaded), true)
         assert.equal(TokenScopeGate.ForContext(scoped).Allows(ScopedMethods.StorageDelete), false)
+    })
+
+    it('the inspect scope is exactly InspectMethods and includes read-only cypher/query', () =>
+    {
+        const inspect = TokenScopeGate.For([TokenScope.Inspect])
+        assert.ok(InspectMethods.All.every(method => inspect.Allows(method)))
+        assert.equal(inspect.Allows(ScopedMethods.GraphQuery), true)
+        assert.equal(inspect.Allows(ScopedMethods.GraphContribute), false)
+    })
+
+    it('read-only cypher/query is allowed on the inspect, develop and run/test scopes', () =>
+    {
+        for (const scope of [TokenScope.Inspect, TokenScope.Develop, TokenScope.RunTest])
+        {
+            assert.equal(TokenScopeGate.For([scope]).Allows(ScopedMethods.GraphQuery), true)
+        }
     })
 })

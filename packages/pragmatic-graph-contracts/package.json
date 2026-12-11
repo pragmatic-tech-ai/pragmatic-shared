@@ -1,6 +1,6 @@
 {
   "name": "@pragmatic-tech-ai/pragmatic-graph-contracts",
-  "version": "0.42.0",
+  "version": "0.43.0",
   "license": "Apache-2.0",
   "description": "The pure contracts of the graph data subsystem: the source-agnostic graph data shapes, the graph source and layout interfaces, and the neutral environment graph target. No runtime dependencies.",
   "repository": {

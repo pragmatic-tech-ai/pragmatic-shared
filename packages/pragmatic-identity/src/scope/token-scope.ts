@@ -62,6 +62,7 @@ export class ScopedMethods
     public static readonly GraphList = 'graph/list'
     public static readonly GraphContribute = 'graph/contribute'
     public static readonly GraphLoaded = 'graph/loaded'
+    public static readonly GraphQuery = 'cypher/query'
     public static readonly RunTestLoad = 'runtime/run-test'
     public static readonly ApplicationList = 'application/list'
     public static readonly ApplicationDeploy = 'application/deploy'
@@ -69,8 +70,9 @@ export class ScopedMethods
 
 /**
  * The request methods a develop credential may call: list and select solutions, read and write source, drive the language
- * service, and list and contribute graphs. Deliberately excludes graph create/delete/load, application/*, data/*, solution/open
- * (administer-gated) and admin/*. Shared with the desktop relay's develop allowlist so the two cannot drift.
+ * service, and list, read (read-only Cypher) and contribute graphs. Deliberately excludes graph create/delete/load,
+ * cypher/execute, application/*, data/*, solution/open (administer-gated) and admin/*. Shared with the desktop relay's
+ * develop allowlist so the two cannot drift.
  */
 export class DevelopMethods
 {
@@ -104,14 +106,15 @@ export class DevelopMethods
         ScopedMethods.LanguageDiagnostics,
         ScopedMethods.GraphList,
         ScopedMethods.GraphContribute,
+        ScopedMethods.GraphQuery,
     ]
 }
 
 /**
  * The request methods a run/test credential may call: load a build into the run/test runtime, list the loaded applications,
- * and read the loaded graph. Strictly narrower than application/deploy (administer-gated) and the develop allowlist: no data,
- * shares, assignment, application/open or graph create/delete. Shared with the desktop relay's run/test allowlist so the two
- * cannot drift.
+ * read the loaded graph and run read-only Cypher queries. Strictly narrower than application/deploy (administer-gated) and the
+ * develop allowlist: no data, shares, assignment, application/open or graph create/delete. Shared with the desktop relay's
+ * run/test allowlist so the two cannot drift.
  */
 export class RunTestMethods
 {
@@ -119,6 +122,21 @@ export class RunTestMethods
         ScopedMethods.RunTestLoad,
         ScopedMethods.ApplicationList,
         ScopedMethods.GraphLoaded,
+        ScopedMethods.GraphQuery,
+    ]
+}
+
+/**
+ * The request methods an inspect credential may call: list applications, list graphs, read the loaded graph, and run
+ * read-only Cypher queries. Shared with the desktop relay's inspect allowlist so the two cannot drift.
+ */
+export class InspectMethods
+{
+    public static readonly All: readonly string[] = [
+        ScopedMethods.ApplicationList,
+        ScopedMethods.GraphList,
+        ScopedMethods.GraphLoaded,
+        ScopedMethods.GraphQuery,
     ]
 }
 
@@ -128,7 +146,7 @@ export class TokenScopeGate
     private static readonly MethodsByScope: ReadonlyMap<string, readonly string[]> = new Map<string, readonly string[]>([
         [TokenScope.GraphContribute, [ScopedMethods.GraphContribute, ScopedMethods.GraphList]],
         [TokenScope.ApplicationDeploy, [ScopedMethods.ApplicationDeploy]],
-        [TokenScope.Inspect, [ScopedMethods.ApplicationList, ScopedMethods.GraphList, ScopedMethods.GraphLoaded]],
+        [TokenScope.Inspect, InspectMethods.All],
         [TokenScope.Develop, DevelopMethods.All],
         [TokenScope.RunTest, RunTestMethods.All],
     ])
