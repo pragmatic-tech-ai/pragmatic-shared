@@ -1,3 +1,4 @@
+export { GraphSession } from './graph-session.js'
 export { GraphNodeVM } from './graph-node-vm.js'
 export { GraphViewerDocument, type IGraphRefresher } from './graph-viewer-document.js'
 export { GraphBoardProjector } from './services/graph-board-projector.js'
