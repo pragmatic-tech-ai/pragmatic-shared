@@ -9,14 +9,14 @@ class FakeSource implements IGraphSource
 {
     public readonly Cyphers: string[] = []
 
-    public constructor(private readonly outcome: GraphData | Error)
+    public constructor(private readonly outcome: GraphData | Error | string)
     {
     }
 
     public RunQuery(_target: GraphTarget, cypher: string): Promise<GraphData>
     {
         this.Cyphers.push(cypher)
-        return this.outcome instanceof Error ? Promise.reject(this.outcome) : Promise.resolve(this.outcome)
+        return this.outcome instanceof Error || typeof this.outcome === 'string' ? Promise.reject(this.outcome) : Promise.resolve(this.outcome)
     }
 
     public LoadGraph(_target: GraphTarget): Promise<GraphData>
@@ -44,7 +44,7 @@ class Fixtures
         return { Id: id, Concept: null, Label: id, Properties: {} }
     }
 
-    public static Setup(outcome: GraphData | Error): { session: GraphSession; runner: GraphQueryRunner; source: FakeSource }
+    public static Setup(outcome: GraphData | Error | string): { session: GraphSession; runner: GraphQueryRunner; source: FakeSource }
     {
         const source = new FakeSource(outcome)
         const session = new GraphSession()
@@ -82,6 +82,14 @@ describe('GraphQueryRunner', () =>
         const { session, runner } = Fixtures.Setup(new Error('syntax error at 3'))
         const result = await runner.Run('BAD')
         assert.deepEqual(result, { Ok: false, Message: 'syntax error at 3' })
+        assert.deepEqual(Fixtures.Ids(session), ['seed'])
+    })
+
+    it('non_error_throw_reports_fallback_message', async () =>
+    {
+        const { session, runner } = Fixtures.Setup('boom')
+        const result = await runner.Run('BAD')
+        assert.deepEqual(result, { Ok: false, Message: 'Query failed.' })
         assert.deepEqual(Fixtures.Ids(session), ['seed'])
     })
 })

@@ -1,4 +1,4 @@
-import type { GraphTarget, IGraphSource } from '@pragmatic-tech-ai/pragmatic-graph-contracts'
+import type { GraphData, GraphTarget, IGraphSource } from '@pragmatic-tech-ai/pragmatic-graph-contracts'
 import type { GraphSession } from '../graph-session.js'
 
 export type GraphQueryResult = { Ok: true; Added: number } | { Ok: false; Message: string }
@@ -19,7 +19,7 @@ export class GraphQueryRunner
 
     public async Run(cypher: string): Promise<GraphQueryResult>
     {
-        let data
+        let data: GraphData
         try
         {
             data = await this.source.RunQuery(this.target, cypher)
