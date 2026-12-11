@@ -24,6 +24,11 @@ class FakeSource implements IGraphSource
     {
         return Promise.resolve({ Nodes: [], Edges: [] })
     }
+
+    public RunQuery(_target: GraphTarget, _cypher: string): Promise<GraphData>
+    {
+        return Promise.resolve({ Nodes: [], Edges: [] })
+    }
 }
 
 class FakeLayout implements IGraphLayout

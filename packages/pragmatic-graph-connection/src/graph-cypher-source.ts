@@ -50,6 +50,12 @@ export class GraphCypherSource implements IGraphSource
         };
     }
 
+    // The caller's Cypher is forwarded unchanged; the result decodes through the same node-cell path.
+    public RunQuery(target: GraphTarget, cypher: string): Promise<GraphData>
+    {
+        return this.LoadByCypher(target, cypher);
+    }
+
     private async LoadByCypher(target: GraphTarget, cypher: string, params?: { readonly [k: string]: string }): Promise<GraphData>
     {
         const nodes: GraphNodeData[] = [];

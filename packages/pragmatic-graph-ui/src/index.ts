@@ -4,5 +4,6 @@ export { GraphViewerDocument, type IGraphRefresher } from './graph-viewer-docume
 export { GraphBoardProjector } from './services/graph-board-projector.js'
 export { GraphNavigation } from './services/graph-navigation.js'
 export { GraphProjection } from './services/graph-projection.js'
+export { GraphQueryRunner, type GraphQueryResult } from './services/graph-query-runner.js'
 export { GraphSessionPresenter } from './services/graph-session-presenter.js'
 export { GraphSourceKey, GraphLayoutKey } from './keys.js'

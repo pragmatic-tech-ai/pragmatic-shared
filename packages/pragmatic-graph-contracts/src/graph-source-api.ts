@@ -11,4 +11,6 @@ export interface IGraphSource
     // The neighbors of `nodeId` (either direction) plus the edges connecting them to it, optionally
     // restricted to one relationship type. The node itself is not included in the result.
     LoadAdjacency(target: GraphTarget, nodeId: string, relationshipType?: string): Promise<GraphData>;
+    // Runs a caller-supplied Cypher query verbatim and decodes the node results into GraphData.
+    RunQuery(target: GraphTarget, cypher: string): Promise<GraphData>;
 }

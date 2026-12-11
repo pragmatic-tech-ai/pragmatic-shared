@@ -128,3 +128,22 @@ describe('GraphCypherSource.LoadAdjacency', () =>
         assert.deepEqual(only.Edges, [{ From: 's', Type: 'knows', To: 'n1' }]);
     });
 });
+
+describe('GraphCypherSource.RunQuery', () =>
+{
+    it('run_query_decodes_node_results', async () =>
+    {
+        const transport = new FakeTransport([
+            { items: [Cells.Node('a', 'actor', 'Alice', { knows: ['b'] })], columns: ['n'], truncated: false, nextCursor: '1' },
+            { items: [Cells.Node('b', 'actor', 'Bob')], columns: ['n'], truncated: false },
+        ]);
+        const caller = 'MATCH (n:actor) WHERE n.name = "x" RETURN n LIMIT 7';
+
+        const data = await new GraphCypherSource(transport).RunQuery(Cells.Target, caller);
+
+        assert.equal(transport.Calls[0].cypher, caller);
+        assert.equal(transport.Calls[1].cypher, caller);
+        assert.deepEqual(data.Nodes.map(node => node.Id).sort(), ['a', 'b']);
+        assert.deepEqual(data.Edges, [{ From: 'a', Type: 'knows', To: 'b' }]);
+    });
+});

@@ -27,6 +27,11 @@ class FakeSource implements IGraphSource
         const ids = new Set(edges.map(e => (e.From === nodeId ? e.To : e.From)))
         return Promise.resolve({ Nodes: this.nodes.filter(n => ids.has(n.Id)), Edges: edges })
     }
+
+    public RunQuery(_target: GraphTarget, _cypher: string): Promise<GraphData>
+    {
+        return Promise.resolve({ Nodes: [], Edges: [] })
+    }
 }
 
 class Fixtures
