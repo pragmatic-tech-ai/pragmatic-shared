@@ -15,6 +15,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./graph-viewer.resources.mu.js": {
+      "types": "./dist/graph-viewer.resources.mu.d.ts",
+      "default": "./dist/graph-viewer.resources.mu.js"
     }
   },
   "files": [
