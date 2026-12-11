@@ -14,5 +14,6 @@ export {
     type ILoadablePackage,
     type CompiledPackageViews,
     type IConceptViews,
-    type IConceptVmConstructor
+    type PackagePresentationFailure,
+    type IConceptVmFactory
 } from './services/package-presentation-loader.js'

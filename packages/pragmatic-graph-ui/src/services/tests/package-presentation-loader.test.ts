@@ -8,6 +8,7 @@ import {
     type CompiledPackageViews,
     type IConceptViews,
     type ILoadablePackage,
+    type PackagePresentationFailure,
     type IPackagePresentationProvider
 } from '../package-presentation-loader.js'
 
@@ -112,7 +113,7 @@ describe('PackagePresentationLoader', () =>
             throw new Error('eval failed');
         });
         const good = new FakePackage('contoso', () => Fixture.Views({ FormTemplate: {} as DataTemplate, Vm: ProductVm }));
-        await fx.Load(bad, good);
+        await assert.doesNotReject(fx.Load(bad, good));
         assert.ok(fx.Registry.Resolve('contoso.Product'));
 
         const fx2 = new Fixture();
@@ -127,6 +128,36 @@ describe('PackagePresentationLoader', () =>
             { Vm: OrderVm },
             { FormTemplate: {} as DataTemplate, Vm: ProductVm })));
         assert.equal(fx.Registry.Resolve('contoso.Order'), undefined);
+        assert.ok(fx.Registry.Resolve('contoso.Product'));
+    })
+
+    it('concept_without_concept_id_is_skipped', async () =>
+    {
+        const noId = { FormTemplate: {} as DataTemplate, Vm: { FromEntity: () => ({}) } } as unknown as IConceptViews;
+        const fx = new Fixture();
+        const loader = new PackagePresentationLoader(fx.Registry, new FakeProvider([
+            new FakePackage('contoso', () => Fixture.Views(noId, { FormTemplate: {} as DataTemplate, Vm: ProductVm }))]));
+        const failures: PackagePresentationFailure[] = [];
+        loader.LoadFailed.subscribe(f => { failures.push(f) });
+        await loader.LoadAll();
+        assert.ok(fx.Registry.Resolve('contoso.Product'));
+        assert.equal(failures.length, 1);
+        assert.equal(failures[0].PackageId, 'contoso');
+    })
+
+    it('load_failure_is_signalled', async () =>
+    {
+        const boom = new Error('eval failed');
+        const fx = new Fixture();
+        const loader = new PackagePresentationLoader(fx.Registry, new FakeProvider([
+            new FakePackage('broken', () => { throw boom }),
+            new FakePackage('contoso', () => Fixture.Views({ FormTemplate: {} as DataTemplate, Vm: ProductVm }))]));
+        const failures: PackagePresentationFailure[] = [];
+        loader.LoadFailed.subscribe(f => { failures.push(f) });
+        await assert.doesNotReject(loader.LoadAll());
+        assert.equal(failures.length, 1);
+        assert.equal(failures[0].PackageId, 'broken');
+        assert.equal(failures[0].Error, boom);
         assert.ok(fx.Registry.Resolve('contoso.Product'));
     })
 
