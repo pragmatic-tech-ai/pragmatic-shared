@@ -59,6 +59,10 @@ export class GraphCypherSource implements IGraphSource
     }
 
     // The caller's Cypher is forwarded unchanged; the result decodes through the same node-cell path.
+    // NOT guarded here: the protocol's cypher query command (CypherQueryParams) carries no read-only
+    // or mutation flag, and a syntactic filter would be brittle. Read-only access is enforced by the
+    // injected ICypherTransport / the backend's read endpoint (cypher/query, never cypher/execute).
+    // Gating writes belongs to the editing project (Project #3).
     public RunQuery(target: GraphTarget, cypher: string): Promise<GraphData>
     {
         return this.LoadByCypher(target, cypher);

@@ -1,5 +1,6 @@
 import type { GraphTarget, IGraphSource } from '@pragmatic-tech-ai/pragmatic-graph-contracts'
 import type { GraphSession } from '../graph-session.js'
+import { ExpandOutcomeKind, type ExpandOutcome } from './expand-outcome.js'
 
 // GraphNavigation - expands and collapses nodes of a GraphSession through the source's adjacency.
 // An expansion whose neighbor count exceeds ExpandCap is not applied: the caller offers
@@ -16,14 +17,20 @@ export class GraphNavigation
     }
 
     // Adds the node's neighbors anchored to it; over the cap the working set is left unchanged.
-    public async Expand(nodeId: string): Promise<void>
+    // The outcome tells the caller which happened (applied, no neighbors, or refused over the cap).
+    public async Expand(nodeId: string): Promise<ExpandOutcome>
     {
         const data = await this.source.LoadAdjacency(this.target, nodeId)
+        if (data.Nodes.length === 0)
+        {
+            return { Kind: ExpandOutcomeKind.Empty }
+        }
         if (data.Nodes.length > GraphNavigation.ExpandCap)
         {
-            return
+            return { Kind: ExpandOutcomeKind.OverCap, Total: data.Nodes.length }
         }
         this.session.AddExpansion(nodeId, data)
+        return { Kind: ExpandOutcomeKind.Applied, Added: data.Nodes.length }
     }
 
     public Collapse(nodeId: string): void

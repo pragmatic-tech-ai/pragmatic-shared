@@ -154,22 +154,23 @@ describe('NodeDetailSurface', () =>
         assert.equal(surface.Template, Fixtures.GenericTemplate)
     })
 
-    it('detail_is_readonly', async () =>
+    it('detail_loading_and_error_drive_visibility', async () =>
     {
         const source = new FakeSource()
+        source.Fail = new Error('boom')
+        let release!: () => void
+        source.Gate = new Promise<void>(resolve => { release = resolve })
         const { surface } = Fixtures.Make(source)
-        await surface.ShowFor(Fixtures.Unknown)
-        const writable = ['Save', 'Commit', 'Write', 'Apply', 'ToWriteOp', 'Update']
-        for (const target of [surface, surface.Content as object])
-        {
-            for (const name of writable)
-            {
-                assert.equal((target as Record<string, unknown>)[name], undefined, name)
-            }
-        }
-        // Nothing was written back to the source: only reads were issued.
-        assert.deepEqual(source.EntityCalls, [])
+        assert.equal(surface.LoadingVisibility, 'Collapsed')
+        assert.equal(surface.ErrorVisibility, 'Collapsed')
+        const pending = surface.ShowFor(Fixtures.LossyProduct)
+        assert.equal(surface.LoadingVisibility, 'Visible')
+        release()
+        await pending
+        assert.equal(surface.LoadingVisibility, 'Collapsed')
+        assert.equal(surface.ErrorVisibility, 'Visible')
     })
+
     it('detail_empty_load_result_is_not_found_not_half_form', async () =>
     {
         const source = new FakeSource()

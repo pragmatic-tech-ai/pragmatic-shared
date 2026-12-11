@@ -3,6 +3,7 @@ import * as assert from 'node:assert/strict'
 import type { GraphData, GraphEdgeData, GraphNodeData, GraphTarget, IGraphSource } from '@pragmatic-tech-ai/pragmatic-graph-contracts'
 import { GraphSession } from '../../graph-session.js'
 import { GraphNavigation } from '../graph-navigation.js'
+import { ExpandOutcomeKind } from '../expand-outcome.js'
 
 // Answers LoadAdjacency from a fixed edge list, honoring the optional type filter like the real source.
 class FakeSource implements IGraphSource
@@ -66,7 +67,8 @@ describe('GraphNavigation', () =>
     it('expand_adds_neighbors_anchored_to_source', async () =>
     {
         const { session, nav } = Fixtures.Navigation([Fixtures.Node('a'), Fixtures.Node('b')], [{ From: 's', Type: 'r', To: 'a' }, { From: 'b', Type: 'r', To: 's' }])
-        await nav.Expand('s')
+        const outcome = await nav.Expand('s')
+        assert.deepEqual(outcome, { Kind: ExpandOutcomeKind.Applied, Added: 2 })
         assert.deepEqual(Fixtures.Ids(session), ['a', 'b', 's'])
         assert.equal(session.Edges.length, 2)
         nav.Collapse('s')
@@ -93,8 +95,10 @@ describe('GraphNavigation', () =>
             edges.push({ From: 's', Type: i % 2 === 0 ? 'x' : 'y', To: `n${i}` })
         }
         const { session, nav } = Fixtures.Navigation(nodes, edges)
-        await nav.Expand('s')
+        const outcome = await nav.Expand('s')
+        assert.deepEqual(outcome, { Kind: ExpandOutcomeKind.OverCap, Total: 51 })
         assert.deepEqual(Fixtures.Ids(session), ['s'])
+        assert.equal(session.Edges.length, 0)
         const types = await nav.RelationshipTypesOf('s')
         assert.deepEqual([...types], [['x', 26], ['y', 25]])
     })
@@ -109,8 +113,17 @@ describe('GraphNavigation', () =>
             edges.push({ From: 's', Type: 'x', To: `n${i}` })
         }
         const { session, nav } = Fixtures.Navigation(nodes, edges)
-        await nav.Expand('s')
+        const outcome = await nav.Expand('s')
+        assert.deepEqual(outcome, { Kind: ExpandOutcomeKind.Applied, Added: 50 })
         assert.equal(session.Nodes.length, 51)
+    })
+
+    it('expand_without_neighbors_is_empty', async () =>
+    {
+        const { session, nav } = Fixtures.Navigation([], [])
+        const outcome = await nav.Expand('s')
+        assert.deepEqual(outcome, { Kind: ExpandOutcomeKind.Empty })
+        assert.deepEqual(Fixtures.Ids(session), ['s'])
     })
 
     it('expand_by_type_pulls_only_that_type', async () =>

@@ -16,6 +16,39 @@ class ProjectorFixtures
     }
 }
 
+class KeyFieldFixtures
+{
+    public static KeyFieldFor(properties: Record<string, string | number | boolean>): string
+    {
+        const doc = new BoardDocument()
+        new GraphBoardProjector().Project({ Nodes: [{ Id: 'n', Concept: 'c', Label: 'L', Properties: properties }], Edges: [] }, doc)
+        return (doc.Nodes.ToArray()[0] as GraphNodeVM).KeyField
+    }
+}
+
+describe('GraphBoardProjector key field', () =>
+{
+    it('prefers_name_over_other_properties', () =>
+    {
+        assert.equal(KeyFieldFixtures.KeyFieldFor({ sku: 'W1', name: 'Widget' }), 'Widget')
+    })
+
+    it('falls_back_to_first_property', () =>
+    {
+        assert.equal(KeyFieldFixtures.KeyFieldFor({ sku: 'W1' }), 'W1')
+    })
+
+    it('is_empty_without_properties', () =>
+    {
+        assert.equal(KeyFieldFixtures.KeyFieldFor({}), '')
+    })
+
+    it('matches_preferred_keys_case_insensitively_and_stringifies', () =>
+    {
+        assert.equal(KeyFieldFixtures.KeyFieldFor({ id: 1, Title: 7 }), '7')
+    })
+})
+
 describe('GraphBoardProjector.Project', () =>
 {
     it('adds a GraphNodeVM per node (Id/Label/Concept) and a connector per edge', () =>

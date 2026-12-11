@@ -95,7 +95,11 @@ resources GraphViewerResources {
     // Presents the surface's current Content through the surface's current Template (the package
     // form for a known concept, the generic property sheet otherwise).
     DataTemplate [DataType = NodeDetailSurface] {
-        ContentPresenter [ Content = $Content, ContentTemplate = $Template ]
+        StackPanel {
+            TextBlock [ Text = "Loading...", Visibility = $LoadingVisibility, Style = @BodySm, Foreground = @Fg2 ]
+            TextBlock [ Text = $Error, Visibility = $ErrorVisibility, Style = @BodySm, Foreground = @Fg1 ]
+            ContentPresenter [ Content = $Content, ContentTemplate = $Template ]
+        }
     }
 
     DataTemplate [DataType = GenericDetailEntry] {

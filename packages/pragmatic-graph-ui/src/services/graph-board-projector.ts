@@ -8,6 +8,10 @@ import { GraphNodeVM } from '../graph-node-vm.js'
 // seeds them afterwards. Pure over the document (no side effects beyond Nodes/Connectors).
 export class GraphBoardProjector
 {
+    // Key-field heuristic: the first property whose key matches one of these (case-insensitive, in
+    // priority order); otherwise the first property in iteration order; otherwise empty.
+    private static readonly PreferredKeyFields = ['name', 'title', 'label', 'displayName'];
+
     public Project(data: GraphData, doc: BoardDocument): void
     {
         const byId = new Map<string, GraphNodeVM>();
@@ -17,6 +21,7 @@ export class GraphBoardProjector
             vm.Id = node.Id;
             vm.Label = node.Label;
             vm.Concept = node.Concept ?? '';
+            vm.KeyField = GraphBoardProjector.KeyFieldOf(node.Properties);
             doc.Nodes.Add(vm);
             byId.set(node.Id, vm);
         }
@@ -34,5 +39,19 @@ export class GraphBoardProjector
                 connector.LabelText = edge.Type;
             }
         }
+    }
+
+    private static KeyFieldOf(properties: Record<string, string | number | boolean>): string
+    {
+        const keys = Object.keys(properties);
+        for (const preferred of GraphBoardProjector.PreferredKeyFields)
+        {
+            const match = keys.find(key => key.toLowerCase() === preferred.toLowerCase());
+            if (match !== undefined)
+            {
+                return String(properties[match]);
+            }
+        }
+        return keys.length > 0 ? String(properties[keys[0]]) : '';
     }
 }

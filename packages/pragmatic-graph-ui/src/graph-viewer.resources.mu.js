@@ -105,27 +105,41 @@ export class GraphViewerResources extends ResourceDictionary {
         }, GenericNodeDetail);
         t.Set(GenericNodeDetail, _tmpl11);
         const _tmpl16 = new DataTemplate((_data) => {
-            const _contentPresenter17 = new ContentPresenter();
-            _contentPresenter17.set_property_value(ContentPresenter.ContentKey, DataContextBinding(_contentPresenter17, "Content"));
-            _contentPresenter17.set_property_value(ContentPresenter.ContentTemplateKey, DataContextBinding(_contentPresenter17, "Template"));
-            return _contentPresenter17;
+            const _stackPanel17 = new StackPanel();
+            const _textBlock18 = new TextBlock();
+            _textBlock18.set_property_value(TextBlock.TextKey, "Loading...");
+            _textBlock18.set_property_value(TextBlock.VisibilityKey, DataContextBinding(_textBlock18, "LoadingVisibility"));
+            _textBlock18.set_property_value(TextBlock.StyleKey, DynamicResource(_textBlock18, "BodySm"));
+            _textBlock18.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock18, "Fg2"));
+            _stackPanel17.AddChild(_textBlock18);
+            const _textBlock19 = new TextBlock();
+            _textBlock19.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock19, "Error"));
+            _textBlock19.set_property_value(TextBlock.VisibilityKey, DataContextBinding(_textBlock19, "ErrorVisibility"));
+            _textBlock19.set_property_value(TextBlock.StyleKey, DynamicResource(_textBlock19, "BodySm"));
+            _textBlock19.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock19, "Fg1"));
+            _stackPanel17.AddChild(_textBlock19);
+            const _contentPresenter20 = new ContentPresenter();
+            _contentPresenter20.set_property_value(ContentPresenter.ContentKey, DataContextBinding(_contentPresenter20, "Content"));
+            _contentPresenter20.set_property_value(ContentPresenter.ContentTemplateKey, DataContextBinding(_contentPresenter20, "Template"));
+            _stackPanel17.AddChild(_contentPresenter20);
+            return _stackPanel17;
         }, NodeDetailSurface);
         t.Set(NodeDetailSurface, _tmpl16);
-        const _tmpl18 = new DataTemplate((_data) => {
-            const _stackPanel19 = new StackPanel();
-            _stackPanel19.set_property_value(StackPanel.OrientationKey, Orientation.Horizontal);
-            const _textBlock20 = new TextBlock();
-            _textBlock20.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock20, "Name"));
-            _textBlock20.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock20, "Fg2"));
-            _textBlock20.set_property_value(TextBlock.MarginKey, new Thickness(0, 0, 8, 0));
-            _stackPanel19.AddChild(_textBlock20);
-            const _textBlock21 = new TextBlock();
-            _textBlock21.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock21, "Value"));
-            _textBlock21.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock21, "Fg1"));
-            _stackPanel19.AddChild(_textBlock21);
-            return _stackPanel19;
+        const _tmpl21 = new DataTemplate((_data) => {
+            const _stackPanel22 = new StackPanel();
+            _stackPanel22.set_property_value(StackPanel.OrientationKey, Orientation.Horizontal);
+            const _textBlock23 = new TextBlock();
+            _textBlock23.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock23, "Name"));
+            _textBlock23.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock23, "Fg2"));
+            _textBlock23.set_property_value(TextBlock.MarginKey, new Thickness(0, 0, 8, 0));
+            _stackPanel22.AddChild(_textBlock23);
+            const _textBlock24 = new TextBlock();
+            _textBlock24.set_property_value(TextBlock.TextKey, DataContextBinding(_textBlock24, "Value"));
+            _textBlock24.set_property_value(TextBlock.ForegroundKey, DynamicResource(_textBlock24, "Fg1"));
+            _stackPanel22.AddChild(_textBlock24);
+            return _stackPanel22;
         }, GenericDetailEntry);
-        t.Set(GenericDetailEntry, _tmpl18);
+        t.Set(GenericDetailEntry, _tmpl21);
         return t;
     }
 }

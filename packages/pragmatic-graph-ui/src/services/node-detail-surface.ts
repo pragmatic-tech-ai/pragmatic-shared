@@ -19,6 +19,10 @@ export class NodeDetailSurface extends Observable
     private static readonly ErrorProperty = 'Error'
     private static readonly NodeNotFound = 'Node not found'
     private static readonly UnknownError = 'Failed to load the node'
+    private static readonly LoadingVisibilityProperty = 'LoadingVisibility'
+    private static readonly ErrorVisibilityProperty = 'ErrorVisibility'
+    private static readonly CollapsedValue = 'Collapsed'
+    private static readonly VisibleValue = 'Visible'
 
     // Refs are not followed from the detail form; a graph-backed host is a later enhancement.
     private static readonly NoHost: EntityHost = { entity: () => undefined }
@@ -57,6 +61,17 @@ export class NodeDetailSurface extends Observable
     public get Error(): string | undefined
     {
         return this.error
+    }
+
+    // Visibility enum values by name, so the host template collapses the loading/error rows.
+    public get LoadingVisibility(): string
+    {
+        return this.isLoading ? NodeDetailSurface.VisibleValue : NodeDetailSurface.CollapsedValue
+    }
+
+    public get ErrorVisibility(): string
+    {
+        return this.error === undefined || this.error === '' ? NodeDetailSurface.CollapsedValue : NodeDetailSurface.VisibleValue
     }
 
     public async ShowFor(node: GraphNodeData): Promise<void>
@@ -120,6 +135,7 @@ export class NodeDetailSurface extends Observable
         if (old !== value)
         {
             this.RaisePropertyChanged(NodeDetailSurface.IsLoadingProperty, old, value)
+            this.RaisePropertyChanged(NodeDetailSurface.LoadingVisibilityProperty, undefined, this.LoadingVisibility)
         }
     }
 
@@ -130,6 +146,7 @@ export class NodeDetailSurface extends Observable
         if (old !== value)
         {
             this.RaisePropertyChanged(NodeDetailSurface.ErrorProperty, old, value)
+            this.RaisePropertyChanged(NodeDetailSurface.ErrorVisibilityProperty, undefined, this.ErrorVisibility)
         }
     }
 }
