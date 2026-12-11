@@ -8,4 +8,7 @@ export interface IGraphSource
     LoadGraph(target: GraphTarget): Promise<GraphData>;
     // The roots: nodes with no incoming edge, plus their outgoing edges. Seeds an incremental session.
     LoadRoots(target: GraphTarget): Promise<GraphData>;
+    // The neighbors of `nodeId` (either direction) plus the edges connecting them to it, optionally
+    // restricted to one relationship type. The node itself is not included in the result.
+    LoadAdjacency(target: GraphTarget, nodeId: string, relationshipType?: string): Promise<GraphData>;
 }

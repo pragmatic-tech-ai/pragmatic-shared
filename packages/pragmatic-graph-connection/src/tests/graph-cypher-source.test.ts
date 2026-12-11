@@ -9,15 +9,15 @@ import { GraphCypherSource } from '../graph-cypher-source.js';
 // GraphCypherSource is tested without a live relay.
 class FakeTransport implements ICypherTransport
 {
-    public readonly Calls: { cypher: string; page: PageParams | undefined; target: GraphTarget }[] = [];
+    public readonly Calls: { cypher: string; params: { readonly [k: string]: CypherParamValue } | undefined; page: PageParams | undefined; target: GraphTarget }[] = [];
 
     public constructor(private readonly pages: CypherQueryPageDto[])
     {
     }
 
-    public Cypher(target: GraphTarget, cypher: string, _params?: { readonly [k: string]: CypherParamValue }, page?: PageParams): Promise<CypherQueryPageDto>
+    public Cypher(target: GraphTarget, cypher: string, params?: { readonly [k: string]: CypherParamValue }, page?: PageParams): Promise<CypherQueryPageDto>
     {
-        this.Calls.push({ cypher, page, target });
+        this.Calls.push({ cypher, params, page, target });
         // Page 0 for the first (cursorless) call, then follow nextCursor by index.
         const index = page?.cursor === undefined ? 0 : Number(page.cursor);
         return Promise.resolve(this.pages[index] ?? { items: [], columns: ['n'], truncated: false });
@@ -91,5 +91,40 @@ describe('GraphCypherSource.LoadRoots', () =>
         assert.equal(transport.Calls[0].cypher, 'MATCH (n) WHERE NOT ()-->(n) RETURN n');
         assert.equal(transport.Calls[0].page, undefined);
         assert.deepEqual(transport.Calls[1].page, { cursor: '1' });
+    });
+});
+
+class GraphCypherSourceAdjacencyPage
+{
+    // The server evaluates the adjacency Cypher; the fake returns the source (with its outgoing refs)
+    // and a neighbor that points back at it.
+    public static readonly Page: CypherQueryPageDto = {
+        items: [
+            Cells.Node('s', 'actor', 'Source', { knows: ['n1'], owns: ['n2'] }),
+            Cells.Node('n1', 'actor', 'N1', { follows: ['s'], other: ['z'] }),
+            Cells.Node('n2', 'actor', 'N2'),
+        ],
+        columns: ['n'],
+        truncated: false,
+    };
+}
+
+describe('GraphCypherSource.LoadAdjacency', () =>
+{
+    it('load_adjacency_filters_by_type_when_given', async () =>
+    {
+        const unfiltered = new FakeTransport([GraphCypherSourceAdjacencyPage.Page]);
+        const all = await new GraphCypherSource(unfiltered).LoadAdjacency(Cells.Target, 's');
+        assert.match(unfiltered.Calls[0].cypher, /\$nodeId/);
+        assert.doesNotMatch(unfiltered.Calls[0].cypher, /relationshipType/);
+        assert.deepEqual(unfiltered.Calls[0].params, { nodeId: 's' });
+        assert.deepEqual(all.Nodes.map(node => node.Id).sort(), ['n1', 'n2']);
+        assert.deepEqual(all.Edges.map(edge => edge.Type).sort(), ['follows', 'knows', 'owns']);
+
+        const typed = new FakeTransport([GraphCypherSourceAdjacencyPage.Page]);
+        const only = await new GraphCypherSource(typed).LoadAdjacency(Cells.Target, 's', 'knows');
+        assert.match(typed.Calls[0].cypher, /\$relationshipType/);
+        assert.deepEqual(typed.Calls[0].params, { nodeId: 's', relationshipType: 'knows' });
+        assert.deepEqual(only.Edges, [{ From: 's', Type: 'knows', To: 'n1' }]);
     });
 });

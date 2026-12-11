@@ -19,6 +19,11 @@ class FakeSource implements IGraphSource
     {
         return Promise.resolve(this.data)
     }
+
+    public LoadAdjacency(_target: GraphTarget, _nodeId: string, _relationshipType?: string): Promise<GraphData>
+    {
+        return Promise.resolve({ Nodes: [], Edges: [] })
+    }
 }
 
 class FakeLayout implements IGraphLayout

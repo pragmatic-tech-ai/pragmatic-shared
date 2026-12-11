@@ -10,6 +10,10 @@ export class GraphCypherSource implements IGraphSource
 {
     private static readonly MatchAllNodes = 'MATCH (n) RETURN n';
     private static readonly MatchRootNodes = 'MATCH (n) WHERE NOT ()-->(n) RETURN n';
+    private static readonly MatchAdjacency = 'MATCH (s)-[r]-(n) WHERE s.id = $nodeId RETURN DISTINCT n UNION MATCH (s) WHERE s.id = $nodeId RETURN s AS n';
+    private static readonly MatchAdjacencyByType = 'MATCH (s)-[r]-(n) WHERE s.id = $nodeId AND type(r) = $relationshipType RETURN DISTINCT n UNION MATCH (s) WHERE s.id = $nodeId RETURN s AS n';
+    private static readonly NodeIdParam = 'nodeId';
+    private static readonly RelationshipTypeParam = 'relationshipType';
     private static readonly NodeColumn = 0;
 
     public constructor(private readonly transport: ICypherTransport)
@@ -27,14 +31,33 @@ export class GraphCypherSource implements IGraphSource
         return this.LoadByCypher(target, GraphCypherSource.MatchRootNodes);
     }
 
-    private async LoadByCypher(target: GraphTarget, cypher: string): Promise<GraphData>
+    // Neighbors of `nodeId` and the edges joining them to it. The query also returns the node itself
+    // (its cell carries its outgoing refs); the node is dropped from the result and only edges that
+    // touch it (and match the type, when given) are kept.
+    public async LoadAdjacency(target: GraphTarget, nodeId: string, relationshipType?: string): Promise<GraphData>
+    {
+        const filtered = relationshipType !== undefined;
+        const cypher = filtered ? GraphCypherSource.MatchAdjacencyByType : GraphCypherSource.MatchAdjacency;
+        const params: { [k: string]: string } = { [GraphCypherSource.NodeIdParam]: nodeId };
+        if (filtered)
+        {
+            params[GraphCypherSource.RelationshipTypeParam] = relationshipType;
+        }
+        const data = await this.LoadByCypher(target, cypher, params);
+        return {
+            Nodes: data.Nodes.filter(node => node.Id !== nodeId),
+            Edges: data.Edges.filter(edge => (edge.From === nodeId || edge.To === nodeId) && (!filtered || edge.Type === relationshipType)),
+        };
+    }
+
+    private async LoadByCypher(target: GraphTarget, cypher: string, params?: { readonly [k: string]: string }): Promise<GraphData>
     {
         const nodes: GraphNodeData[] = [];
         const edges: GraphEdgeData[] = [];
         let cursor: string | undefined;
         do
         {
-            const page = await this.transport.Cypher(target, cypher, undefined, cursor === undefined ? undefined : { cursor });
+            const page = await this.transport.Cypher(target, cypher, params, cursor === undefined ? undefined : { cursor });
             for (const row of page.items)
             {
                 // Reuse the protocol's canonical node-cell decoder (the `$node` wrapper
