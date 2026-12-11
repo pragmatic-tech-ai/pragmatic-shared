@@ -9,20 +9,32 @@ import type { ICypherTransport } from './cypher-transport.js';
 export class GraphCypherSource implements IGraphSource
 {
     private static readonly MatchAllNodes = 'MATCH (n) RETURN n';
+    private static readonly MatchRootNodes = 'MATCH (n) WHERE NOT ()-->(n) RETURN n';
     private static readonly NodeColumn = 0;
 
     public constructor(private readonly transport: ICypherTransport)
     {
     }
 
-    public async LoadGraph(target: GraphTarget): Promise<GraphData>
+    public LoadGraph(target: GraphTarget): Promise<GraphData>
+    {
+        return this.LoadByCypher(target, GraphCypherSource.MatchAllNodes);
+    }
+
+    // Roots only: nodes with no incoming edge (the heuristic seed), with their outgoing edges.
+    public LoadRoots(target: GraphTarget): Promise<GraphData>
+    {
+        return this.LoadByCypher(target, GraphCypherSource.MatchRootNodes);
+    }
+
+    private async LoadByCypher(target: GraphTarget, cypher: string): Promise<GraphData>
     {
         const nodes: GraphNodeData[] = [];
         const edges: GraphEdgeData[] = [];
         let cursor: string | undefined;
         do
         {
-            const page = await this.transport.Cypher(target, GraphCypherSource.MatchAllNodes, undefined, cursor === undefined ? undefined : { cursor });
+            const page = await this.transport.Cypher(target, cypher, undefined, cursor === undefined ? undefined : { cursor });
             for (const row of page.items)
             {
                 // Reuse the protocol's canonical node-cell decoder (the `$node` wrapper

@@ -14,6 +14,11 @@ class FakeSource implements IGraphSource
     {
         return Promise.resolve(this.data)
     }
+
+    public LoadRoots(_target: GraphTarget): Promise<GraphData>
+    {
+        return Promise.resolve(this.data)
+    }
 }
 
 class FakeLayout implements IGraphLayout

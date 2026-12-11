@@ -6,4 +6,6 @@ import type { GraphTarget } from './graph-target.js';
 export interface IGraphSource
 {
     LoadGraph(target: GraphTarget): Promise<GraphData>;
+    // The roots: nodes with no incoming edge, plus their outgoing edges. Seeds an incremental session.
+    LoadRoots(target: GraphTarget): Promise<GraphData>;
 }

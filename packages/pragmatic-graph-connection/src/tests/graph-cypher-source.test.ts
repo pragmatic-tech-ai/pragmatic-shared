@@ -72,3 +72,24 @@ describe('GraphCypherSource.LoadGraph', () =>
         assert.deepEqual(data.Nodes, []);
     });
 });
+
+describe('GraphCypherSource.LoadRoots', () =>
+{
+    it('load_roots_returns_only_unanchored_nodes', async () =>
+    {
+        // The server evaluates the roots Cypher; the fake returns only what that query would match.
+        const transport = new FakeTransport([
+            { items: [Cells.Node('a', 'actor', 'Alice', { knows: ['b'] })], columns: ['n'], truncated: false, nextCursor: '1' },
+            { items: [Cells.Node('c', 'actor', 'Carol')], columns: ['n'], truncated: false },
+        ]);
+
+        const data = await new GraphCypherSource(transport).LoadRoots(Cells.Target);
+
+        assert.deepEqual(data.Nodes.map(node => node.Id).sort(), ['a', 'c']);
+        assert.deepEqual(data.Edges, [{ From: 'a', Type: 'knows', To: 'b' }]);
+        assert.equal(transport.Calls.length, 2);
+        assert.equal(transport.Calls[0].cypher, 'MATCH (n) WHERE NOT ()-->(n) RETURN n');
+        assert.equal(transport.Calls[0].page, undefined);
+        assert.deepEqual(transport.Calls[1].page, { cursor: '1' });
+    });
+});
