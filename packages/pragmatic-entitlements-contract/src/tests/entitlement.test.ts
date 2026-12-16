@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { Entitlement, EntitlementDecision, EntitlementLimits, EntitlementState } from '../entitlement/entitlement.js'
-import { EntitledOperation, EntitledOperations, EntitlementLimit } from '../entitlement/entitled-operation.js'
+import { EntitledOperation, EntitledOperations, EntitlementLimit, EntitlementScope } from '../entitlement/entitled-operation.js'
 
 describe('Entitlement', () =>
 {
@@ -13,6 +13,16 @@ describe('Entitlement', () =>
         assert.equal(EntitledOperations.LimitOf(EntitledOperation.EnrolHive), EntitlementLimit.Hives)
         assert.equal(EntitledOperations.LimitOf(EntitledOperation.VerifyEmailDomain), EntitlementLimit.VerifiedDomains)
         assert.deepEqual(EntitledOperations.All, ['create-tenant', 'enrol-hive', 'verify-email-domain'])
+    })
+
+    it('scopes the `tenants` cap to the client and the plan limits to the tenant', () =>
+    {
+        assert.equal(EntitledOperations.ScopeOfLimit(EntitlementLimit.Tenants), EntitlementScope.Client)
+        assert.equal(EntitledOperations.ScopeOfLimit(EntitlementLimit.Hives), EntitlementScope.Tenant)
+        assert.equal(EntitledOperations.ScopeOfLimit(EntitlementLimit.VerifiedDomains), EntitlementScope.Tenant)
+        assert.equal(EntitledOperations.ScopeOf(EntitledOperation.CreateTenant), EntitlementScope.Client)
+        assert.equal(EntitledOperations.ScopeOf(EntitledOperation.EnrolHive), EntitlementScope.Tenant)
+        assert.equal(EntitledOperations.ScopeOf(EntitledOperation.VerifyEmailDomain), EntitlementScope.Tenant)
     })
 
     it('allows below the limit and refuses at it', () =>

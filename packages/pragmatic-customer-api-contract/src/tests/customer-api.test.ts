@@ -43,7 +43,7 @@ class MemoryPlatform implements ICustomerApiService
 
     public State(state: EntitlementState, limits: Record<string, number> = { tenants: 1, hives: 1, 'verified-domains': 2 }): void
     {
-        this.Statements.set('acme', EntitlementStatement.Create({ ClientId: 'acme', ClientKind: ClientKind.Organisation, ClientName: 'Acme', Admins: [People.Alice], PlanId: 'team', Limits: EntitlementLimits.Of(limits), State: state, Version: 1, IssuedAt: new Date() }))
+        this.Statements.set('acme', EntitlementStatement.CreateClient({ ClientId: 'acme', ClientKind: ClientKind.Organisation, ClientName: 'Acme', Admins: [People.Alice], Limits: EntitlementLimits.Of(limits), State: state, Version: 1, IssuedAt: new Date() }))
     }
 
     public async CreateTenant(customer: CentralLoginSubject, request: CreateTenantRequest): Promise<TenantView>

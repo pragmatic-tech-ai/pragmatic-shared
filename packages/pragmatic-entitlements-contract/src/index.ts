@@ -6,11 +6,11 @@ export type { ICentralLoginVerifier } from './central-login/central-login-verifi
 export { CentralLoginSubjectVerifier } from './central-login/central-login-subject-verifier.js'
 export { CustomerCallAuthenticator, CustomerCallOutcome, CustomerCallResult } from './central-login/customer-call-authenticator.js'
 
-export { EntitledOperation, EntitledOperations, EntitlementLimit } from './entitlement/entitled-operation.js'
+export { EntitledOperation, EntitledOperations, EntitlementLimit, EntitlementScope } from './entitlement/entitled-operation.js'
 export { Entitlement, EntitlementDecision, EntitlementLimits, EntitlementState } from './entitlement/entitlement.js'
 
 export { EntitlementStatement } from './statement/entitlement-statement.js'
-export type { EntitlementStatementJson, EntitlementStatementOptions } from './statement/entitlement-statement.js'
+export type { EntitlementStatementJson, ClientStatementOptions, TenantStatementOptions } from './statement/entitlement-statement.js'
 
 export { EntitlementReceipt, ReceiptOutcome } from './transport/entitlement-receipt.js'
 export type { EntitlementReceiptJson } from './transport/entitlement-receipt.js'
