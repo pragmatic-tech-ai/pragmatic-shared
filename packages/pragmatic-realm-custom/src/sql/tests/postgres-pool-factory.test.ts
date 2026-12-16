@@ -85,6 +85,34 @@ test('the pool size defaults to 10', async () =>
     })
 })
 
+test('connection-resilience options are applied to the pool config when set', async () =>
+{
+    await UrlFile.With('postgresql://app:pw@db/appdb', async path =>
+    {
+        await new PostgresPoolFactory({ UrlFile: path, StatementTimeoutMs: 60000, ConnectionTimeoutMs: 10000, KeepAlive: true, KeepAliveInitialDelayMs: 10000 }, CapturingPool.Create).Create()
+        const config = CapturingPool.Last!
+        assert.equal(config.statement_timeout, 60000)
+        assert.equal(config.query_timeout, 60000)
+        assert.equal(config.connectionTimeoutMillis, 10000)
+        assert.equal(config.keepAlive, true)
+        assert.equal(config.keepAliveInitialDelayMillis, 10000)
+    })
+})
+
+test('with no resilience options the pool config carries none of them (the historical default)', async () =>
+{
+    await UrlFile.With('postgresql://app:pw@db/appdb', async path =>
+    {
+        await new PostgresPoolFactory({ UrlFile: path }, CapturingPool.Create).Create()
+        const config = CapturingPool.Last!
+        assert.equal(config.statement_timeout, undefined)
+        assert.equal(config.query_timeout, undefined)
+        assert.equal(config.connectionTimeoutMillis, undefined)
+        assert.equal(config.keepAlive, undefined)
+        assert.equal(config.keepAliveInitialDelayMillis, undefined)
+    })
+})
+
 test('TLS comes from the URL: sslmode=require turns it on, sslmode=disable keeps it off', async () =>
 {
     await UrlFile.With('postgres://app:pw@db/appdb?sslmode=require', async path =>
