@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { HttpMethod, RouteAuth } from '@pragmatic-tech-ai/pragmatic-app-host'
-import { CentralLoginSubject, ClientKind, CustomerCallAuthenticator, EntitledOperation, EntitlementLimits, EntitlementState, EntitlementStatement } from '@pragmatic-tech-ai/pragmatic-entitlements-contract'
+import { CentralLoginSubject, ClientEntitlementStatement, ClientKind, CustomerCallAuthenticator, EntitledOperation, EntitlementLimits, EntitlementState, EntitlementStatement } from '@pragmatic-tech-ai/pragmatic-entitlements-contract'
 import type { ICentralLoginVerifier } from '@pragmatic-tech-ai/pragmatic-entitlements-contract'
 import { CustomerApiLink } from '../customer-api-link.js'
 import { CustomerApiRoutes } from '../transport/customer-api-routes.js'
@@ -43,7 +43,7 @@ class MemoryPlatform implements ICustomerApiService
 
     public State(state: EntitlementState, limits: Record<string, number> = { tenants: 1, hives: 1, 'verified-domains': 2 }): void
     {
-        this.Statements.set('acme', EntitlementStatement.CreateClient({ ClientId: 'acme', ClientKind: ClientKind.Organisation, ClientName: 'Acme', Admins: [People.Alice], Limits: EntitlementLimits.Of(limits), State: state, Version: 1, IssuedAt: new Date() }))
+        this.Statements.set('acme', ClientEntitlementStatement.Create({ ClientId: 'acme', ClientKind: ClientKind.Organisation, ClientName: 'Acme', Admins: [People.Alice], Limits: EntitlementLimits.Of(limits), State: state, Version: 1, IssuedAt: new Date() }))
     }
 
     public async CreateTenant(customer: CentralLoginSubject, request: CreateTenantRequest): Promise<TenantView>
