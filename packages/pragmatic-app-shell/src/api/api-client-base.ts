@@ -1,6 +1,7 @@
 import { Signal } from '@pragmatic-tech-ai/todl-runtime'
 import { AppShellConfig } from '../config/app-shell-config.js'
 import { ApiError } from './api-error.js'
+import { ApiTimeoutError } from './api-timeout-error.js'
 import { HttpMethod } from './http-method.js'
 
 /** The fetch the client sends through (the browser's by default; a stub in tests). */
@@ -32,6 +33,9 @@ export abstract class ApiClientBase
     private static readonly BadRoute = 'ApiClient: a route must be an absolute path on the own origin: '
     private static readonly ErrorField = 'error'
     private static readonly CodeField = 'code'
+    /** Ceiling on one request (headers and body): past it the request is aborted and an {@link ApiTimeoutError} thrown,
+     *  so a stalled host surfaces a clear, fast failure instead of hanging to the runtime's ~300s default fetch timeout. */
+    private static readonly DefaultTimeoutMs = 120000
 
     /** Raised for every 401 (except a sign-in attempt's own): the session is gone. */
     public readonly Unauthorized = new Signal<ApiError>()
@@ -39,10 +43,12 @@ export abstract class ApiClientBase
     public readonly Forbidden = new Signal<ApiError>()
 
     private readonly fetcher: FetchFunction
+    private readonly timeoutMs: number
 
-    protected constructor(public readonly Config: AppShellConfig, fetcher?: FetchFunction)
+    protected constructor(public readonly Config: AppShellConfig, fetcher?: FetchFunction, timeoutMs: number = ApiClientBase.DefaultTimeoutMs)
     {
         this.fetcher = fetcher ?? ((url, init) => globalThis.fetch(url, init))
+        this.timeoutMs = timeoutMs
     }
 
     /** The URL of an own-origin route under the base path; throws for anything that could leave the origin. */
@@ -84,18 +90,38 @@ export abstract class ApiClientBase
     protected async Send<T>(method: HttpMethod, route: string, body: unknown, signal: AuthFailureSignal): Promise<T>
     {
         const url = this.Url(route)
-        const response = await this.fetcher(url, this.InitFor(method, body))
-        const payload = await ApiClientBase.ReadPayload(response)
-        if (response.ok)
+        const controller = new AbortController()
+        let timedOut = false
+        const timer = setTimeout(() => { timedOut = true; controller.abort() }, this.timeoutMs)
+        try
         {
-            return payload as T
+            const response = await this.fetcher(url, this.InitFor(method, body, controller.signal))
+            const payload = await ApiClientBase.ReadPayload(response)
+            if (response.ok)
+            {
+                return payload as T
+            }
+            const error = ApiClientBase.ErrorFor(response.status, payload)
+            if (signal === AuthFailureSignal.Raise)
+            {
+                this.RaiseAuthFailure(error)
+            }
+            throw error
         }
-        const error = ApiClientBase.ErrorFor(response.status, payload)
-        if (signal === AuthFailureSignal.Raise)
+        catch (error)
         {
-            this.RaiseAuthFailure(error)
+            // A request aborted by our own timer surfaces as a clear timeout (method + route only, never the body), not
+            // the runtime's bare `fetch failed`. Any other rejection (a real network failure, an ApiError) passes through.
+            if (timedOut)
+            {
+                throw new ApiTimeoutError(method, route, this.timeoutMs)
+            }
+            throw error
         }
-        throw error
+        finally
+        {
+            clearTimeout(timer)
+        }
     }
 
     private IsRoute(route: string): boolean
@@ -103,15 +129,15 @@ export abstract class ApiClientBase
         return route.length > 0 && AppShellConfig.IsOwnOriginPath(route)
     }
 
-    private InitFor(method: HttpMethod, body: unknown): RequestInit
+    private InitFor(method: HttpMethod, body: unknown, abortSignal: AbortSignal): RequestInit
     {
         const headers: Record<string, string> = { [ApiClientBase.AcceptHeader]: ApiClientBase.JsonType }
         if (method === HttpMethod.Get)
         {
-            return { method, credentials: ApiClientBase.CredentialsMode, headers }
+            return { method, credentials: ApiClientBase.CredentialsMode, headers, signal: abortSignal }
         }
         headers[ApiClientBase.ContentTypeHeader] = ApiClientBase.JsonType
-        return { method, credentials: ApiClientBase.CredentialsMode, headers, body: JSON.stringify(body ?? {}) }
+        return { method, credentials: ApiClientBase.CredentialsMode, headers, body: JSON.stringify(body ?? {}), signal: abortSignal }
     }
 
     private RaiseAuthFailure(error: ApiError): void

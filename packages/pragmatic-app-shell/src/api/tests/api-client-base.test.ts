@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ApiClientBase } from '../api-client-base.js'
+import { ApiClientBase, type FetchFunction } from '../api-client-base.js'
 import { ApiError } from '../api-error.js'
+import { ApiTimeoutError } from '../api-timeout-error.js'
 import { AppShellConfig } from '../../config/app-shell-config.js'
 import { FetchStub } from '../../tests/support.js'
 
@@ -36,6 +37,20 @@ class ProbeClient extends ApiClientBase
     public RemoveThing(route: string): Promise<unknown>
     {
         return this.Delete(route)
+    }
+}
+
+/** A client with a raw fetcher and an explicit timeout, for the timeout tests. */
+class TimeoutProbe extends ApiClientBase
+{
+    public constructor(fetcher: FetchFunction, timeoutMs: number)
+    {
+        super(new AppShellConfig({ ProductName: 'Probe', ApiBasePath: '' }), fetcher, timeoutMs)
+    }
+
+    public Create(route: string): Promise<unknown>
+    {
+        return this.Post(route, {})
     }
 }
 
@@ -140,5 +155,27 @@ describe('ApiClientBase', () =>
     {
         const failure = new TypeError('Failed to fetch')
         await assert.rejects(new ProbeClient(new FetchStub().Failing(failure)).ReadThing('/api/x'), failure)
+    })
+
+    it('attaches an abort signal to every request and clears the timer on a normal reply', async () =>
+    {
+        const fetch = new FetchStub().Json(200, { ok: true })
+        await new ProbeClient(fetch).ReadThing('/api/things')
+        assert.ok(fetch.Last.Init.signal instanceof AbortSignal)
+        assert.equal(fetch.Last.Init.signal?.aborted, false)
+    })
+
+    it('times out with a clear ApiTimeoutError (method + route, no body) when the host never responds', async () =>
+    {
+        const fetcher: FetchFunction = (_url, init) => new Promise<Response>((_resolve, reject) =>
+        {
+            init.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted', 'AbortError')))
+        })
+        const error = await new TimeoutProbe(fetcher, 10).Create('/api/things').catch((e: unknown) => e)
+        assert.ok(error instanceof ApiTimeoutError)
+        assert.equal(error.Method, 'POST')
+        assert.equal(error.Route, '/api/things')
+        assert.equal(error.TimeoutMs, 10)
+        assert.ok(!error.message.includes('{'))
     })
 })
