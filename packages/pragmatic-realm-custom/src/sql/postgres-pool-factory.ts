@@ -17,6 +17,18 @@ export interface PostgresPoolOptions
      *  on the next query. Default: one stderr line with the error's class and code only (never its message or the
      *  URL). */
     readonly OnIdleError?: (error: Error) => void
+    /** Bounds a single statement (ms): both the server-side `statement_timeout` (Postgres aborts a query — a lock wait
+     *  included — that runs past it) and the client-side `query_timeout` (node-pg rejects the query even when the
+     *  connection has gone silent, so a write on a stalled or half-open connection fails fast instead of waiting
+     *  forever). Unset: no bound (the historical behaviour). Set it well under any caller/edge deadline. */
+    readonly StatementTimeoutMs?: number
+    /** Bounds establishing a new connection (ms; maps to pg `connectionTimeoutMillis`). Unset: wait indefinitely. */
+    readonly ConnectionTimeoutMs?: number
+    /** TCP keepalive on pooled sockets, so a silently-dropped connection is detected and discarded rather than reused
+     *  for a query that then hangs. Unset: left to pg (off). */
+    readonly KeepAlive?: boolean
+    /** Delay before the first keepalive probe (ms); only meaningful with `KeepAlive`. */
+    readonly KeepAliveInitialDelayMs?: number
 }
 
 /** The custom realm option's Postgres: a pg.Pool for one application's database, from a database URL read from a
@@ -63,6 +75,25 @@ export class PostgresPoolFactory
         if (this.options.Database !== undefined)
         {
             config.database = this.options.Database
+        }
+        if (this.options.StatementTimeoutMs !== undefined)
+        {
+            // Server-side cap AND client-side cap: the first aborts a query/lock that runs too long; the second rejects
+            // a query whose connection has gone silent (a half-open socket the server never answers on).
+            config.statement_timeout = this.options.StatementTimeoutMs
+            config.query_timeout = this.options.StatementTimeoutMs
+        }
+        if (this.options.ConnectionTimeoutMs !== undefined)
+        {
+            config.connectionTimeoutMillis = this.options.ConnectionTimeoutMs
+        }
+        if (this.options.KeepAlive !== undefined)
+        {
+            config.keepAlive = this.options.KeepAlive
+            if (this.options.KeepAliveInitialDelayMs !== undefined)
+            {
+                config.keepAliveInitialDelayMillis = this.options.KeepAliveInitialDelayMs
+            }
         }
         const pool = this.createPool !== undefined ? this.createPool(config) : new (await import('pg')).default.Pool(config)
         const onIdleError = this.options.OnIdleError ?? PostgresPoolFactory.ReportIdleError
