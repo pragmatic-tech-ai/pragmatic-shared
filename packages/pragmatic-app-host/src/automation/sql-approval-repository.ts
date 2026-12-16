@@ -21,9 +21,9 @@ export class SqlApprovalMigrations extends SqlMigrationModule
 }
 
 /**
- * Postgres IApprovalRepository. Resolve and Consume are single conditional UPDATEs whose affected-row count decides
- * the winner, so concurrent callers cannot both succeed. List filters the derived status app-side, which is correct
- * for this table because Create prunes it to a bounded 90-day window.
+ * Postgres IApprovalRepository. Resolve, Reserve, Commit and Release are single conditional UPDATEs whose
+ * affected-row count decides the winner, so concurrent callers cannot both succeed. List filters the derived status
+ * app-side, which is correct for this table because Create prunes it to a bounded 90-day window.
  */
 export class SqlApprovalRepository implements IApprovalRepository
 {
@@ -35,7 +35,9 @@ export class SqlApprovalRepository implements IApprovalRepository
     private static readonly ListSql = 'SELECT ' + SqlApprovalRepository.Columns + ' FROM app_host_approvals ORDER BY submitted_at DESC'
     private static readonly ListByPrincipalSql = 'SELECT ' + SqlApprovalRepository.Columns + ' FROM app_host_approvals WHERE principal = $1 ORDER BY submitted_at DESC'
     private static readonly ResolveSql = "UPDATE app_host_approvals SET stored = $2, resolved_by = $3, resolved_at = $4, reason = $5, ticket_expires_at = $6 WHERE id = $1 AND stored = 'pending' AND expires_at > $7"
-    private static readonly ConsumeSql = "UPDATE app_host_approvals SET stored = 'used' WHERE id = $1 AND stored = 'approved' AND ticket_expires_at > $2"
+    private static readonly ReserveSql = "UPDATE app_host_approvals SET stored = 'in_flight' WHERE id = $1 AND stored = 'approved' AND ticket_expires_at > $2"
+    private static readonly CommitSql = "UPDATE app_host_approvals SET stored = 'used' WHERE id = $1 AND stored = 'in_flight'"
+    private static readonly ReleaseSql = "UPDATE app_host_approvals SET stored = 'approved' WHERE id = $1 AND stored = 'in_flight'"
 
     private constructor(private readonly session: ISqlSession)
     {
@@ -85,9 +87,21 @@ export class SqlApprovalRepository implements IApprovalRepository
         return count === 1
     }
 
-    public async Consume(id: string, now: Date): Promise<boolean>
+    public async Reserve(id: string, now: Date): Promise<boolean>
     {
-        const count = await this.session.Execute(SqlApprovalRepository.ConsumeSql, [id, now])
+        const count = await this.session.Execute(SqlApprovalRepository.ReserveSql, [id, now])
+        return count === 1
+    }
+
+    public async Commit(id: string): Promise<boolean>
+    {
+        const count = await this.session.Execute(SqlApprovalRepository.CommitSql, [id])
+        return count === 1
+    }
+
+    public async Release(id: string): Promise<boolean>
+    {
+        const count = await this.session.Execute(SqlApprovalRepository.ReleaseSql, [id])
         return count === 1
     }
 

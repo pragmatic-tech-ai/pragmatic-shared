@@ -6,6 +6,8 @@ export enum ApprovalStatus
     Pending = 'pending',
     Approved = 'approved',
     Refused = 'refused',
+    /** The ticket is claimed by an in-progress action; it commits to Used on success or releases to Approved on failure. */
+    InFlight = 'in_flight',
     Used = 'used',
     Expired = 'expired',
 }
@@ -62,7 +64,7 @@ export class Approval
         {
             return ApprovalStatus.Expired
         }
-        if (this.Stored === ApprovalStatus.Approved && this.TicketExpiresAt !== undefined && now.getTime() >= this.TicketExpiresAt.getTime())
+        if ((this.Stored === ApprovalStatus.Approved || this.Stored === ApprovalStatus.InFlight) && this.TicketExpiresAt !== undefined && now.getTime() >= this.TicketExpiresAt.getTime())
         {
             return ApprovalStatus.Expired
         }

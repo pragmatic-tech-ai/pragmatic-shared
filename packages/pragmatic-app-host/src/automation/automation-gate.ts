@@ -53,6 +53,9 @@ export interface RunDecision
     Kind: GateDecisionKind.Run
     ActionId: string
     Note: string | undefined
+    /** The approval this run reserved, which the host must Settle (commit on success, release on failure) once the
+     *  action finishes. Undefined for an Autonomous or approval-less run: nothing to settle. */
+    Reserved: string | undefined
 }
 
 export interface RefuseDecision
@@ -184,7 +187,7 @@ export class AutomationGate
         }
         if (level === AutomationCeiling.Autonomous)
         {
-            return { Kind: GateDecisionKind.Run, ActionId: actionId, Note: undefined }
+            return { Kind: GateDecisionKind.Run, ActionId: actionId, Note: undefined, Reserved: undefined }
         }
 
         const digest = RequestDigest.Of(input.Method, input.Path, input.Query, input.Body)
@@ -209,8 +212,10 @@ export class AutomationGate
     }
 
     /** Redeems a presented approval against the request that bears it: it must exist, be this principal's, match the
-     *  request digest, be Approved (not pending, used or expired), and still spend its single-use ticket. Any failure
-     *  is a conflict; success runs the action once, carrying who approved it into the audit note. */
+     *  request digest, be Approved (not pending, in-flight, used or expired), and still win its single-use ticket. Any
+     *  failure is a conflict; success reserves the ticket (Approved → InFlight) and runs the action once, carrying who
+     *  approved it into the audit note. The host later settles the reserved ticket: Commit on success, Release on
+     *  failure (so a failed action keeps its approval for a retry). */
     private async Redeem(input: GateInput, approvalId: string, actionId: string, digest: string, now: Date): Promise<GateDecision>
     {
         const approval = await this.Approvals.Get(approvalId)
@@ -227,7 +232,9 @@ export class AutomationGate
             return AutomationGate.Conflict(GateConflictReason.Digest)
         }
         const status = approval.StatusAt(now)
-        if (status === ApprovalStatus.Used)
+        // A ticket already claimed (InFlight) by a concurrent attempt is spent from a redeemer's view: it conflicts
+        // used, exactly as an already-Used ticket does.
+        if (status === ApprovalStatus.Used || status === ApprovalStatus.InFlight)
         {
             return AutomationGate.Conflict(GateConflictReason.Used)
         }
@@ -239,7 +246,7 @@ export class AutomationGate
         {
             return AutomationGate.Conflict(GateConflictReason.NotApproved)
         }
-        if (!await this.Approvals.Consume(approvalId, now))
+        if (!await this.Approvals.Reserve(approvalId, now))
         {
             return AutomationGate.Conflict(GateConflictReason.Used)
         }
@@ -247,6 +254,22 @@ export class AutomationGate
             Kind: GateDecisionKind.Run,
             ActionId: actionId,
             Note: AutomationGate.ApprovedByPrefix + approval.ResolvedBy + AutomationGate.ApprovalInfix + approval.Id,
+            Reserved: approval.Id,
+        }
+    }
+
+    /** Settles a ticket the host reserved once its action has finished: Commit spends it (InFlight → Used) on success,
+     *  Release returns it (InFlight → Approved) on failure so the same approval can be retried. Best effort: the
+     *  conditional repository write is a no-op on a ticket that is no longer InFlight. */
+    public async Settle(approvalId: string, committed: boolean): Promise<void>
+    {
+        if (committed)
+        {
+            await this.Approvals.Commit(approvalId)
+        }
+        else
+        {
+            await this.Approvals.Release(approvalId)
         }
     }
 

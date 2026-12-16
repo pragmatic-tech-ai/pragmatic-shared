@@ -13,9 +13,19 @@ class Routes
 {
     private static readonly Role = 'ops'
 
-    public static Declare(fixture: HostFixture, calls: string[]): void
+    public static Declare(fixture: HostFixture, calls: string[], control: { Fail: boolean }): void
     {
         fixture.Routes
+            .Add({ Method: HttpMethod.Post, Pattern: '/api/flaky', Auth: RouteAuth.Session, Role: Routes.Role, ActionId: 'platform.flaky.do', Ceiling: AutomationCeiling.Supervised, Handler: async ctx =>
+            {
+                calls.push('flaky')
+                await ctx.ReadJsonObject()
+                if (control.Fail)
+                {
+                    throw new Error('boom')
+                }
+                ctx.WriteJson(200, { ran: true })
+            } })
             .Add({ Method: HttpMethod.Post, Pattern: '/api/auto', Auth: RouteAuth.Session, Role: Routes.Role, ActionId: 'platform.auto.do', Ceiling: AutomationCeiling.Autonomous, Handler: async ctx =>
             {
                 calls.push('auto')
@@ -46,6 +56,7 @@ describe('AppHost automation gate', () =>
     let gate: AutomationGate
     let serviceCookie: string
     let humanCookie: string
+    let control: { Fail: boolean }
 
     const clock = (): Date => new Date()
 
@@ -53,7 +64,8 @@ describe('AppHost automation gate', () =>
     {
         fixture = new HostFixture()
         calls = []
-        Routes.Declare(fixture, calls)
+        control = { Fail: false }
+        Routes.Declare(fixture, calls, control)
         gate = new AutomationGate(new InMemoryAutomationPolicyRepository(), new InMemoryApprovalRepository(), clock)
         await fixture.Start({ AllowedHosts: ['console.example'] }, { Automation: gate })
         serviceCookie = await fixture.SignIn('agent:coordinator', ['ops'], { pragmatic_principal: 'service' })
@@ -165,5 +177,35 @@ describe('AppHost automation gate', () =>
         assert.equal(answer.Status, 413)
         assert.deepEqual(calls, [])
         assert.equal(await Pending(), 0)
+    })
+
+    it('releases the approval when the action fails, so the same ticket redeems again and commits on success', async () =>
+    {
+        const first = await fixture.Send('/api/flaky', { Method: 'POST', Cookie: serviceCookie, Json: { x: 1 } })
+        assert.equal(first.Status, 202)
+        const id = (first.Json().approval as { id: string }).id
+        const now = clock()
+        assert.equal(await gate.Approvals.Resolve(id, ApprovalStatus.Approved, 'operator@x', undefined, new Date(now.getTime() + 3_600_000), now), true)
+        const headers = { 'pragmatic-approval': id }
+
+        // The handler throws: the response is 500 and the approval is released back to Approved — not burned.
+        control.Fail = true
+        const failed = await fixture.Send('/api/flaky', { Method: 'POST', Cookie: serviceCookie, Json: { x: 1 }, Headers: headers })
+        assert.equal(failed.Status, 500)
+        assert.deepEqual(calls, ['flaky'])
+        assert.equal((await gate.Approvals.Get(id))?.StatusAt(clock()), ApprovalStatus.Approved)
+
+        // The same approval redeems again; this time the action succeeds and the ticket is spent.
+        control.Fail = false
+        const ran = await fixture.Send('/api/flaky', { Method: 'POST', Cookie: serviceCookie, Json: { x: 1 }, Headers: headers })
+        assert.equal(ran.Status, 200)
+        assert.deepEqual(ran.Json(), { ran: true })
+        assert.deepEqual(calls, ['flaky', 'flaky'])
+        assert.equal((await gate.Approvals.Get(id))?.StatusAt(clock()), ApprovalStatus.Used)
+
+        // Spent now: a third redeem conflicts used.
+        const used = await fixture.Send('/api/flaky', { Method: 'POST', Cookie: serviceCookie, Json: { x: 1 }, Headers: headers })
+        assert.equal(used.Status, 409)
+        assert.deepEqual(used.Json(), { error: 'approval_conflict', reason: 'used' })
     })
 })
