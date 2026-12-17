@@ -5,6 +5,8 @@ import { LedgerApiLink, LedgerOperation } from '../ledger-api-link.js'
 import { LedgerApiError, LedgerErrorCode, LedgerErrorCodes } from '../errors/ledger-api-error.js'
 import { ClientView, MyClientReply } from '../dto/client.js'
 import type { RegisterClientRequest } from '../dto/client.js'
+import { TenantView } from '../dto/tenant.js'
+import type { RegisterTenantRequest } from '../dto/tenant.js'
 import { PlanList } from '../dto/plan.js'
 import type { PlanView } from '../dto/plan.js'
 import { CheckoutReference } from '../dto/checkout.js'
@@ -31,6 +33,11 @@ export class LedgerApiClient
     public async RegisterClient(customerToken: string, request: RegisterClientRequest): Promise<ClientView>
     {
         return this.Call(LedgerOperation.RegisterClient, customerToken, request.ToJson(), body => ClientView.Parse(body))
+    }
+
+    public async RegisterTenant(request: RegisterTenantRequest): Promise<TenantView>
+    {
+        return this.Call(LedgerOperation.RegisterTenant, undefined, request.ToJson(), body => TenantView.Parse(body))
     }
 
     public async MyClient(customerToken: string): Promise<ClientView | null>
