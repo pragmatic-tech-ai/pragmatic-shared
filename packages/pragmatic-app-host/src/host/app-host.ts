@@ -221,6 +221,9 @@ export class AppHost
         // Set only once an authorized mutation reaches its handler; the single emit site is the finally below, so a
         // handler that returns OR throws is audited exactly once, on its final status.
         let audited: { Actor: string, Method: string, Path: string, Context: RequestContext } | undefined
+        // The approval a supervised run reserved; settled in the finally on the final response status: committed when
+        // the action succeeded (status < 400), released otherwise, so a failed action keeps its approval for a retry.
+        let reserved: string | undefined
         try
         {
             this.config.Security.Apply(res)
@@ -330,6 +333,7 @@ export class AppHost
                     return
                 }
                 gateNote = decision.Note
+                reserved = decision.Reserved
             }
             const context = new RequestContext(req, res, path, match.Params, url.searchParams, session, address, bodyLimit, bufferedBody)
             if (gateNote !== undefined)
@@ -357,6 +361,10 @@ export class AppHost
         }
         finally
         {
+            if (reserved !== undefined && this.modules.Automation !== undefined)
+            {
+                await this.modules.Automation.Settle(reserved, res.statusCode < AppHost.StatusBadRequest)
+            }
             if (audited !== undefined)
             {
                 await this.Record(audited.Actor, audited.Method, audited.Path, res.statusCode, audited.Context.AuditNote)

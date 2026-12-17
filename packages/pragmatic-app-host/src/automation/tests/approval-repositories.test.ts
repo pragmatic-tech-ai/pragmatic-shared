@@ -69,31 +69,65 @@ class ApprovalRepoFixture
             assert.equal((await repository.Get('a'))?.Stored, ApprovalStatus.Approved)
         })
 
-        test(`${label}: Consume is true once then false`, async () =>
+        test(`${label}: Reserve claims once then Commit spends the ticket`, async () =>
         {
             const repository = await open()
             await F.Approved(repository, 'a', F.Minute)
-            assert.equal(await repository.Consume('a', F.Now), true)
-            assert.equal(await repository.Consume('a', F.Now), false)
+            assert.equal(await repository.Reserve('a', F.Now), true)
+            assert.equal((await repository.Get('a'))?.Stored, ApprovalStatus.InFlight)
+            assert.equal(await repository.Reserve('a', F.Now), false)
+            assert.equal(await repository.Commit('a'), true)
+            assert.equal(await repository.Commit('a'), false)
             assert.equal((await repository.Get('a'))?.Stored, ApprovalStatus.Used)
         })
 
-        test(`${label}: Consume is false past ticket expiry, for pending and for unknown ids`, async () =>
+        test(`${label}: Release returns an in-flight ticket to a usable Approved and allows a retry`, async () =>
+        {
+            const repository = await open()
+            await F.Approved(repository, 'a', F.Minute)
+            assert.equal(await repository.Reserve('a', F.Now), true)
+            assert.equal(await repository.Release('a'), true)
+            assert.equal((await repository.Get('a'))?.Stored, ApprovalStatus.Approved)
+            // The same approval can be reserved again: a failed action keeps its ticket.
+            assert.equal(await repository.Reserve('a', F.Now), true)
+            assert.equal((await repository.Get('a'))?.Stored, ApprovalStatus.InFlight)
+        })
+
+        test(`${label}: Commit and Release are false unless the ticket is in-flight`, async () =>
+        {
+            const repository = await open()
+            await F.Approved(repository, 'a', F.Minute)
+            assert.equal(await repository.Commit('a'), false)
+            assert.equal(await repository.Release('a'), false)
+            assert.equal(await repository.Commit('missing'), false)
+            assert.equal(await repository.Release('missing'), false)
+            assert.equal((await repository.Get('a'))?.Stored, ApprovalStatus.Approved)
+        })
+
+        test(`${label}: Reserve is false past ticket expiry, for pending and for unknown ids`, async () =>
         {
             const repository = await open()
             await F.Approved(repository, 'a', F.Minute)
             await repository.Create(F.Pending('p', 0, F.Minute), F.Now)
-            assert.equal(await repository.Consume('a', F.At(2 * F.Minute)), false)
-            assert.equal(await repository.Consume('p', F.Now), false)
-            assert.equal(await repository.Consume('missing', F.Now), false)
+            assert.equal(await repository.Reserve('a', F.At(2 * F.Minute)), false)
+            assert.equal(await repository.Reserve('p', F.Now), false)
+            assert.equal(await repository.Reserve('missing', F.Now), false)
         })
 
-        test(`${label}: two concurrent Consume calls yield exactly one true`, async () =>
+        test(`${label}: two concurrent Reserve calls yield exactly one true`, async () =>
         {
             const repository = await open()
             await F.Approved(repository, 'a', F.Minute)
-            const [a, b] = await Promise.all([repository.Consume('a', F.Now), repository.Consume('a', F.Now)])
+            const [a, b] = await Promise.all([repository.Reserve('a', F.Now), repository.Reserve('a', F.Now)])
             assert.equal([a, b].filter(Boolean).length, 1)
+        })
+
+        test(`${label}: an in-flight ticket past its TicketExpiresAt derives Expired`, async () =>
+        {
+            const repository = await open()
+            await F.Approved(repository, 'a', F.Minute)
+            assert.equal(await repository.Reserve('a', F.Now), true)
+            assert.equal((await repository.Get('a'))?.StatusAt(F.At(2 * F.Minute)), ApprovalStatus.Expired)
         })
 
         test(`${label}: two concurrent Resolve calls yield exactly one true`, async () =>
@@ -116,12 +150,12 @@ class ApprovalRepoFixture
             assert.equal(await repository.Resolve('a', ApprovalStatus.Approved, 'op', undefined, F.At(F.Minute), F.Now), false)
         })
 
-        test(`${label}: an approved ticket is expired AT its TicketExpiresAt instant and cannot be consumed`, async () =>
+        test(`${label}: an approved ticket is expired AT its TicketExpiresAt instant and cannot be reserved`, async () =>
         {
             const repository = await open()
             await F.Approved(repository, 'a', 0)
             assert.equal((await repository.Get('a'))?.StatusAt(F.Now), ApprovalStatus.Expired)
-            assert.equal(await repository.Consume('a', F.Now), false)
+            assert.equal(await repository.Reserve('a', F.Now), false)
         })
 
         test(`${label}: a second Create with the same id is rejected`, async () =>
