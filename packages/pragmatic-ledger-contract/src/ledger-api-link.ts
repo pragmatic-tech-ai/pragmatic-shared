@@ -4,6 +4,7 @@ import { InternalApiCredential } from '@pragmatic-tech-ai/pragmatic-app-host'
 export enum LedgerOperation
 {
     RegisterClient = 'register-client',
+    RegisterTenant = 'register-tenant',
     MyClient = 'my-client',
     ListPlans = 'list-plans',
     StartCheckout = 'start-checkout',

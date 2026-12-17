@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BadRequestProblem } from '@pragmatic-tech-ai/pragmatic-app-host'
 import { ClientView, MyClientReply, RegisterClientRequest } from '../dto/client.js'
+import { RegisterTenantRequest, TenantView } from '../dto/tenant.js'
 import { PlanList } from '../dto/plan.js'
 import { CheckoutReference, StartCheckoutRequest } from '../dto/checkout.js'
 import { CancelSubscriptionRequest, SubscriptionView } from '../dto/subscription.js'
@@ -29,6 +30,8 @@ describe('ledger DTOs', () =>
         Dto.RoundTrips(value => RegisterClientRequest.Parse(value), { Kind: 'organisation', Name: 'Acme', Code: null })
         Dto.RoundTrips(value => ClientView.Parse(value), { ClientId: 'acme', Kind: 'person', Name: 'A', Admins: [admin], Subscription: subscription })
         Dto.RoundTrips(value => MyClientReply.Parse(value), { Client: null })
+        Dto.RoundTrips(value => RegisterTenantRequest.Parse(value), { ClientId: 'acme', TenantId: 'acme-main', Name: 'Main' })
+        Dto.RoundTrips(value => TenantView.Parse(value), { TenantId: 'acme-main', ClientId: 'acme', Name: 'Main' })
         Dto.RoundTrips(value => SubscriptionView.Parse(value), { ...subscription, PaddleSubscriptionId: null })
         Dto.RoundTrips(value => PlanList.Parse(value), { Plans: [{ PlanId: 'free', Name: 'Free', Description: '', Limits: { tenants: 1 }, PaddlePriceId: null }] })
         Dto.RoundTrips(value => StartCheckoutRequest.Parse(value), { PlanId: 'team' })
@@ -41,6 +44,8 @@ describe('ledger DTOs', () =>
         Dto.Refuses(value => PlanList.Parse(value), { Plans: [{ PlanId: 'team', Name: 'T', Description: '', Limits: {}, PaddlePriceId: null, Amount: 10 }] })
         Dto.Refuses(value => RegisterClientRequest.Parse(value), { Kind: 'person', Name: 'A', Admin: admin })
         Dto.Refuses(value => RegisterClientRequest.Parse(value), { Kind: 'person', Name: 'A', Code: 'has space' })
+        Dto.Refuses(value => RegisterTenantRequest.Parse(value), { ClientId: 'acme', TenantId: 'Bad_Id', Name: 'Main' })
+        Dto.Refuses(value => RegisterTenantRequest.Parse(value), { ClientId: 'acme', TenantId: 'acme-main', Name: 'Main', Plan: 'team' })
         Dto.Refuses(value => CheckoutReference.Parse(value), { Provider: 'stripe', TransactionId: 'txn_01habcdefghij', CheckoutUrl: null })
         Dto.Refuses(value => CheckoutReference.Parse(value), { Provider: 'paddle', TransactionId: 'not-an-id', CheckoutUrl: null })
         Dto.Refuses(value => CheckoutReference.Parse(value), { Provider: 'paddle', TransactionId: 'txn_01habcdefghij', CheckoutUrl: 'javascript:alert(1)' })

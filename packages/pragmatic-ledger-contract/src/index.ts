@@ -3,6 +3,8 @@ export { LedgerApiError, LedgerErrorCode, LedgerErrorCodes } from './errors/ledg
 
 export { RegisterClientRequest, ClientView, MyClientReply } from './dto/client.js'
 export type { ClientViewJson } from './dto/client.js'
+export { RegisterTenantRequest, TenantView } from './dto/tenant.js'
+export type { TenantViewJson } from './dto/tenant.js'
 export { SubscriptionView, SubscriptionState, CancelSubscriptionRequest, CancelWhen } from './dto/subscription.js'
 export type { SubscriptionViewJson } from './dto/subscription.js'
 export { PlanView, PlanList } from './dto/plan.js'

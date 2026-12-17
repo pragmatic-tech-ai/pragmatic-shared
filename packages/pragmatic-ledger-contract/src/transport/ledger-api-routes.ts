@@ -5,6 +5,7 @@ import type { CentralLoginSubject, CustomerCallAuthenticator } from '@pragmatic-
 import { LedgerApiLink, LedgerOperation } from '../ledger-api-link.js'
 import { LedgerApiError, LedgerErrorCode } from '../errors/ledger-api-error.js'
 import { RegisterClientRequest, MyClientReply } from '../dto/client.js'
+import { RegisterTenantRequest } from '../dto/tenant.js'
 import { PlanList } from '../dto/plan.js'
 import { StartCheckoutRequest } from '../dto/checkout.js'
 import { CancelSubscriptionRequest } from '../dto/subscription.js'
@@ -54,6 +55,7 @@ export class LedgerApiRoutes
         const service = this.service
         return [
             new LedgerRoute(LedgerOperation.RegisterClient, true, async (customer, body) => (await service.RegisterClient(customer as CentralLoginSubject, RegisterClientRequest.Parse(body))).ToJson()),
+            new LedgerRoute(LedgerOperation.RegisterTenant, false, async (_customer, body) => (await service.RegisterTenant(RegisterTenantRequest.Parse(body))).ToJson()),
             new LedgerRoute(LedgerOperation.MyClient, true, async (customer, body) =>
             {
                 LedgerApiRoutes.Empty(body)

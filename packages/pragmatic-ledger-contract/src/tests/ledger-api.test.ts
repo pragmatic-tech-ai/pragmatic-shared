@@ -8,6 +8,7 @@ import { LedgerApiClient } from '../transport/ledger-api-client.js'
 import type { ILedgerApiService } from '../transport/ledger-api-service.js'
 import { LedgerApiError, LedgerErrorCode, LedgerErrorCodes } from '../errors/ledger-api-error.js'
 import { ClientView, RegisterClientRequest } from '../dto/client.js'
+import { RegisterTenantRequest, TenantView } from '../dto/tenant.js'
 import { PlanView } from '../dto/plan.js'
 import { CheckoutReference, StartCheckoutRequest } from '../dto/checkout.js'
 import { CancelSubscriptionRequest, CancelWhen, SubscriptionState, SubscriptionView } from '../dto/subscription.js'
@@ -33,6 +34,7 @@ class MemoryLedger implements ILedgerApiService
 {
     public readonly Calls: string[] = []
     private readonly clients = new Map<string, ClientView>()
+    private readonly tenants = new Map<string, TenantView>()
     private readonly plans = [
         new PlanView('team', 'Team', 'For a team', EntitlementLimits.Of({ tenants: 1, hives: 3 }), 'pri_01hteam0000000'),
         new PlanView('internal', 'Internal', '', EntitlementLimits.Of({ tenants: 10 }), null),
@@ -52,6 +54,23 @@ class MemoryLedger implements ILedgerApiService
         const client = new ClientView('acme', request.Kind, request.Name, [customer], null)
         this.clients.set(customer.Key, client)
         return client
+    }
+
+    public async RegisterTenant(request: RegisterTenantRequest): Promise<TenantView>
+    {
+        this.Calls.push('register-tenant ' + request.ClientId + ' ' + request.TenantId)
+        const existing = this.tenants.get(request.TenantId)
+        if (existing !== undefined)
+        {
+            if (existing.ClientId !== request.ClientId)
+            {
+                throw new LedgerApiError(LedgerErrorCode.TenantTaken)
+            }
+            return existing
+        }
+        const tenant = new TenantView(request.TenantId, request.ClientId, request.Name)
+        this.tenants.set(request.TenantId, tenant)
+        return tenant
     }
 
     public async MyClient(customer: CentralLoginSubject): Promise<ClientView | null>
@@ -119,6 +138,16 @@ describe('ledger API', () =>
         assert.deepEqual(ledger.Calls, ['register alice person spring-2027'])
         assert.deepEqual((await client.MyClient(Fixture.Token))?.ToJson(), created.ToJson())
         await assert.rejects(client.RegisterClient(Fixture.Token, new RegisterClientRequest(ClientKind.Person, 'Alice')), (err: unknown) => err instanceof LedgerApiError && err.LedgerCode === LedgerErrorCode.AlreadyRegistered && err.Status === 409)
+    })
+
+    it('registers a tenant under a client with no customer token, idempotently, and refuses one another client owns', async () =>
+    {
+        const created = await client.RegisterTenant(new RegisterTenantRequest('acme', 'acme-main', 'Main'))
+        assert.deepEqual(created.ToJson(), { TenantId: 'acme-main', ClientId: 'acme', Name: 'Main' })
+        const again = await client.RegisterTenant(new RegisterTenantRequest('acme', 'acme-main', 'Main'))
+        assert.deepEqual(again.ToJson(), created.ToJson())
+        assert.deepEqual(ledger.Calls, ['register-tenant acme acme-main', 'register-tenant acme acme-main'])
+        await assert.rejects(client.RegisterTenant(new RegisterTenantRequest('globex', 'acme-main', 'Theirs')), (err: unknown) => err instanceof LedgerApiError && err.LedgerCode === LedgerErrorCode.TenantTaken && err.Status === 409)
     })
 
     it('lists plans without a customer, with limits and Paddle price ids but no amounts', async () =>
