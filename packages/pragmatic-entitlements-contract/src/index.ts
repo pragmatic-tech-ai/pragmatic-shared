@@ -10,7 +10,11 @@ export { EntitledOperation, EntitledOperations, EntitlementLimit, EntitlementSco
 export { Entitlement, EntitlementDecision, EntitlementLimits, EntitlementState } from './entitlement/entitlement.js'
 
 export { EntitlementStatement } from './statement/entitlement-statement.js'
-export type { EntitlementStatementJson, ClientStatementOptions, TenantStatementOptions } from './statement/entitlement-statement.js'
+export type { EntitlementStatementJson, StatementOptions } from './statement/entitlement-statement.js'
+export { ClientEntitlementStatement } from './statement/client-entitlement-statement.js'
+export { TenantEntitlementStatement } from './statement/tenant-entitlement-statement.js'
+export type { TenantEntitlementStatementJson, TenantStatementOptions } from './statement/tenant-entitlement-statement.js'
+export { EntitlementStatements } from './statement/entitlement-statements.js'
 
 export { EntitlementReceipt, ReceiptOutcome } from './transport/entitlement-receipt.js'
 export type { EntitlementReceiptJson } from './transport/entitlement-receipt.js'

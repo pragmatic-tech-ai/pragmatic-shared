@@ -3,15 +3,18 @@
 The entitlement statement: what the clients ledger states about one client, sent to the platform admin console over
 the mesh. Design: `dev-kit/docs/superpowers/specs/2026-11-20-d2-contracts-design.md`.
 
-- `EntitlementStatement` (schema 2, strict codec; schema 1 still decodes): client id, a nullable `TenantId`,
-  `ClientKind` (organisation or person, one model), client name, customer admins (`CentralLoginSubject`: issuer,
-  subject, email), a nullable plan id, `EntitlementLimits` (named integer limits; no price: a free plan is a plan
-  with its own limits), `EntitlementState` (active or suspended), a `Version` that only grows per scope, and
-  `IssuedAt`. Two scopes (`EntitlementScope`): a **client-scope** statement (`TenantId === null`, built with
-  `CreateClient`) carries the client's state and its client-wide `tenants` cap; a **tenant-scope** statement
-  (`TenantId` set, built with `CreateTenant`) carries one tenant's plan, state and its `hives`/`verified-domains`
-  budget, and still names the owning client and its admins. A schema-1 statement decodes as a client scope and
-  re-encodes in the current wire form.
+- `EntitlementStatement` (schema 2, strict codec) is an abstract base with two concrete types, told apart by a
+  `Scope` discriminator (`EntitlementScope`) and each with its own codec:
+  - **`ClientEntitlementStatement`** — the client as a whole: its `EntitlementState` (active or suspended via a
+    client-level hold) and its client-wide `tenants` cap. Gates `create-tenant`. No tenant, no plan.
+  - **`TenantEntitlementStatement`** — one tenant: its plan id, state and `hives`/`verified-domains` budget. Gates
+    `enrol-hive` / `verify-email-domain`. Also names the owning client id and the client's admins.
+  Both carry `ClientKind` (organisation or person, one model), client name, customer admins (`CentralLoginSubject`:
+  issuer, subject, email), `EntitlementLimits` (named integer limits; no price: a free plan is a plan with its own
+  limits), and a `Version` that only grows per `Subject` (`client:<id>` or `tenant:<id>` — the receiver keeps the
+  newest per subject, so a client and a tenant never share a sequence). `EntitlementStatements.Parse` decodes either
+  by reading the `Scope`. Rollout drains the statement outbox before cutover, so there is no schema-1 back-compat
+  decode.
 - `Entitlement.Decide(operation, currentUsage)` / `Allows(...)` for the gated `EntitledOperation`s (`create-tenant`
   → `tenants`, `enrol-hive` → `hives`, `verify-email-domain` → `verified-domains`): `allowed`, `suspended`,
   `not-in-plan` (no such limit), `limit-reached`. `EntitledOperations.ScopeOf(operation)` / `ScopeOfLimit(limit)`

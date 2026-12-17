@@ -5,26 +5,23 @@ import type { CentralLoginSubjectJson } from '../central-login/central-login-sub
 import { Entitlement, EntitlementLimits, EntitlementState } from '../entitlement/entitlement.js'
 import { EntitlementScope } from '../entitlement/entitled-operation.js'
 
-/** The wire form of a statement (schema 2; schema 1 still decodes). */
+/** The wire form shared by every statement (schema 2). A tenant-scope statement adds `TenantId` and `PlanId`. */
 export interface EntitlementStatementJson
 {
     Schema: number
+    Scope: EntitlementScope
     ClientId: string
-    /** `null` for a client-scope statement; a tenant id for a tenant-scope statement. */
-    TenantId: string | null
     ClientKind: ClientKind
     ClientName: string
     Admins: CentralLoginSubjectJson[]
-    /** `null` for a client-scope statement; the tenant's plan for a tenant-scope statement. */
-    PlanId: string | null
     Limits: Record<string, number>
     State: EntitlementState
     Version: number
     IssuedAt: string
 }
 
-/** What a client-scope statement says, before it is checked: the client's state and its `tenants` cap. */
-export interface ClientStatementOptions
+/** The fields every statement carries, before it is checked: client identity, admins, named limits and state. */
+export interface StatementOptions
 {
     ClientId: string
     ClientKind: ClientKind
@@ -36,52 +33,42 @@ export interface ClientStatementOptions
     IssuedAt: Date
 }
 
-/** What a tenant-scope statement says, before it is checked: the tenant's plan, state and its limit budget. */
-export interface TenantStatementOptions extends ClientStatementOptions
-{
-    TenantId: string
-    PlanId: string
-}
-
 /**
- * What the clients ledger states about one commercial scope. A **client-scope** statement (`TenantId === null`)
- * carries the client's state and its client-wide `tenants` cap, and gates `create-tenant`. A **tenant-scope**
- * statement (`TenantId` set) carries one tenant's plan, its state and its `hives`/`verified-domains` budget, and
- * gates `enrol-hive`/`verify-email-domain`; it still names the owning `ClientId` and the client's customer admins,
- * since admins administer the client and all its tenants. Never a price, a payment or an order to act. `Version`
- * grows by at least one with every statement the ledger issues for the scope, so the receiver keeps the newest and
- * ignores the rest; `IssuedAt` says when, for people reading the record.
+ * What the clients ledger states about one commercial scope. It is one of two concrete types, told apart by the
+ * `Scope` discriminator and each with its own strict codec: {@link ClientEntitlementStatement} (the client as a whole
+ * — its state and its client-wide `tenants` cap) and {@link TenantEntitlementStatement} (one tenant — its plan, state
+ * and `hives`/`verified-domains` budget). Both name the owning client and its customer admins, since admins
+ * administer the client and all its tenants. Never a price, a payment or an order to act. `Version` grows by at least
+ * one with every statement the ledger issues for the same {@link Subject}, so the receiver keeps the newest and
+ * ignores the rest; `IssuedAt` says when, for people reading the record. Decode with {@link EntitlementStatements}.
  */
-export class EntitlementStatement
+export abstract class EntitlementStatement
 {
     public static readonly Schema = 2
-    /** The first schema that carried a `TenantId`; earlier statements are client-scope by construction. */
-    private static readonly FirstTenantSchema = 2
     public static readonly MaxAdmins = 50
-    private static readonly SchemaField = 'Schema'
-    private static readonly ClientIdField = 'ClientId'
-    private static readonly TenantIdField = 'TenantId'
-    private static readonly ClientKindField = 'ClientKind'
-    private static readonly ClientNameField = 'ClientName'
-    private static readonly AdminsField = 'Admins'
-    private static readonly PlanIdField = 'PlanId'
-    private static readonly StateField = 'State'
-    private static readonly VersionField = 'Version'
-    private static readonly IssuedAtField = 'IssuedAt'
-    private static readonly Members = [EntitlementStatement.SchemaField, EntitlementStatement.ClientIdField, EntitlementStatement.TenantIdField, EntitlementStatement.ClientKindField, EntitlementStatement.ClientNameField, EntitlementStatement.AdminsField, EntitlementStatement.PlanIdField, EntitlementLimits.Field, EntitlementStatement.StateField, EntitlementStatement.VersionField, EntitlementStatement.IssuedAtField]
+    protected static readonly SchemaField = 'Schema'
+    protected static readonly ScopeField = 'Scope'
+    protected static readonly ClientIdField = 'ClientId'
+    protected static readonly ClientKindField = 'ClientKind'
+    protected static readonly ClientNameField = 'ClientName'
+    protected static readonly AdminsField = 'Admins'
+    protected static readonly StateField = 'State'
+    protected static readonly VersionField = 'Version'
+    protected static readonly IssuedAtField = 'IssuedAt'
+    /** The members common to both scopes; a concrete type appends its own (a tenant adds `TenantId` and `PlanId`). */
+    protected static readonly CommonMembers: readonly string[] = [EntitlementStatement.SchemaField, EntitlementStatement.ScopeField, EntitlementStatement.ClientIdField, EntitlementStatement.ClientKindField, EntitlementStatement.ClientNameField, EntitlementStatement.AdminsField, EntitlementLimits.Field, EntitlementStatement.StateField, EntitlementStatement.VersionField, EntitlementStatement.IssuedAtField]
+    private static readonly Scopes: readonly EntitlementScope[] = Object.values(EntitlementScope)
     private static readonly States: readonly EntitlementState[] = Object.values(EntitlementState)
     private static readonly NoAdminMessage = 'body.Admins: at least one customer admin is required'
     private static readonly DuplicateAdminMessage = 'body.Admins: the same subject is listed twice'
-    private static readonly TenantPlanMessage = 'body.PlanId: a tenant-scope statement must carry a plan'
-    private static readonly SchemaOneTenantMessage = 'body.TenantId: a schema-1 statement cannot name a tenant'
+    private static readonly ScopeMismatchMessage = 'body.Scope: does not match the statement type'
+    private static readonly SubjectSeparator = ':'
 
-    private constructor(
+    protected constructor(
         public readonly ClientId: string,
-        public readonly TenantId: string | null,
         public readonly ClientKind: ClientKind,
         public readonly ClientName: string,
         public readonly Admins: readonly CentralLoginSubject[],
-        public readonly PlanId: string | null,
         public readonly Limits: EntitlementLimits,
         public readonly State: EntitlementState,
         public readonly Version: number,
@@ -89,79 +76,19 @@ export class EntitlementStatement
     {
     }
 
-    /** A checked client-scope statement (the same rules as Parse). */
-    public static CreateClient(options: ClientStatementOptions): EntitlementStatement
-    {
-        return EntitlementStatement.Parse(EntitlementStatement.Body(options, null, null))
-    }
-
-    /** A checked tenant-scope statement (the same rules as Parse). */
-    public static CreateTenant(options: TenantStatementOptions): EntitlementStatement
-    {
-        return EntitlementStatement.Parse(EntitlementStatement.Body(options, options.TenantId, options.PlanId))
-    }
-
-    private static Body(options: ClientStatementOptions, tenantId: string | null, planId: string | null): EntitlementStatementJson
-    {
-        return {
-            Schema: EntitlementStatement.Schema,
-            ClientId: options.ClientId,
-            TenantId: tenantId,
-            ClientKind: options.ClientKind,
-            ClientName: options.ClientName,
-            Admins: options.Admins.map(admin => admin.ToJson()),
-            PlanId: planId,
-            Limits: options.Limits.ToJson(),
-            State: options.State,
-            Version: options.Version,
-            IssuedAt: options.IssuedAt.toISOString(),
-        }
-    }
-
-    /** Strict decoding: unknown members, another schema, or any malformed member is a BadRequestProblem. */
-    public static Parse(value: unknown): EntitlementStatement
-    {
-        const S = EntitlementStatement
-        const fields = JsonFields.Of(value).OnlyKnown(S.Members)
-        const schema = fields.Integer(S.SchemaField, { Min: 1, Max: S.Schema })
-        const admins = fields.Array(S.AdminsField, S.MaxAdmins, (entry, path) => CentralLoginSubject.Parse(entry, path))
-        if (admins.length === 0)
-        {
-            throw new BadRequestProblem(S.NoAdminMessage)
-        }
-        if (new Set(admins.map(admin => admin.Key)).size !== admins.length)
-        {
-            throw new BadRequestProblem(S.DuplicateAdminMessage)
-        }
-        const tenantId = fields.NullableString(S.TenantIdField, { Pattern: ClientKinds.IdPattern })
-        if (schema < S.FirstTenantSchema && tenantId !== null)
-        {
-            throw new BadRequestProblem(S.SchemaOneTenantMessage)
-        }
-        const planId = fields.NullableString(S.PlanIdField, { Pattern: ClientKinds.IdPattern })
-        if (tenantId !== null && planId === null)
-        {
-            throw new BadRequestProblem(S.TenantPlanMessage)
-        }
-        return new EntitlementStatement(
-            fields.String(S.ClientIdField, { Pattern: ClientKinds.IdPattern }),
-            tenantId,
-            fields.Enum(S.ClientKindField, ClientKinds.All),
-            fields.String(S.ClientNameField, { Max: ClientKinds.MaxNameLength }),
-            admins,
-            planId,
-            EntitlementLimits.Read(fields),
-            fields.Enum(S.StateField, S.States),
-            fields.Integer(S.VersionField, { Min: 1 }),
-            fields.Timestamp(S.IssuedAtField))
-    }
-
     /** Which commercial scope this statement speaks for. */
-    public get Scope(): EntitlementScope
-    {
-        return this.TenantId === null ? EntitlementScope.Client : EntitlementScope.Tenant
-    }
+    public abstract get Scope(): EntitlementScope
 
+    /**
+     * The identity whose version sequence this statement belongs to — the client for a client-scope statement, the
+     * tenant for a tenant-scope one. Namespaced by scope, so a client and a tenant never share a sequence. The
+     * receiver keeps the newest statement per subject.
+     */
+    public abstract get Subject(): string
+
+    public abstract ToJson(): EntitlementStatementJson
+
+    /** The state and limits the console checks before a gated operation of this scope. */
     public get Entitlement(): Entitlement
     {
         return new Entitlement(this.State, this.Limits)
@@ -173,16 +100,52 @@ export class EntitlementStatement
         return this.Admins.some(admin => admin.Same(subject))
     }
 
-    public ToJson(): EntitlementStatementJson
+    /** `scope:id` — the value a concrete type returns from {@link Subject}. */
+    protected static SubjectOf(scope: EntitlementScope, id: string): string
+    {
+        return scope + EntitlementStatement.SubjectSeparator + id
+    }
+
+    /** The common members of a body already restricted to its known members; also checks schema and scope. */
+    protected static ReadCommon(fields: JsonFields, scope: EntitlementScope): StatementOptions
+    {
+        const S = EntitlementStatement
+        fields.Integer(S.SchemaField, { Min: S.Schema, Max: S.Schema })
+        if (fields.Enum(S.ScopeField, S.Scopes) !== scope)
+        {
+            throw new BadRequestProblem(S.ScopeMismatchMessage)
+        }
+        const admins = fields.Array(S.AdminsField, S.MaxAdmins, (entry, path) => CentralLoginSubject.Parse(entry, path))
+        if (admins.length === 0)
+        {
+            throw new BadRequestProblem(S.NoAdminMessage)
+        }
+        if (new Set(admins.map(admin => admin.Key)).size !== admins.length)
+        {
+            throw new BadRequestProblem(S.DuplicateAdminMessage)
+        }
+        return {
+            ClientId: fields.String(S.ClientIdField, { Pattern: ClientKinds.IdPattern }),
+            ClientKind: fields.Enum(S.ClientKindField, ClientKinds.All),
+            ClientName: fields.String(S.ClientNameField, { Max: ClientKinds.MaxNameLength }),
+            Admins: admins,
+            Limits: EntitlementLimits.Read(fields),
+            State: fields.Enum(S.StateField, S.States),
+            Version: fields.Integer(S.VersionField, { Min: 1 }),
+            IssuedAt: fields.Timestamp(S.IssuedAtField),
+        }
+    }
+
+    /** The common members as a body (a concrete type adds its own on top of this). */
+    protected CommonJson(): EntitlementStatementJson
     {
         return {
             Schema: EntitlementStatement.Schema,
+            Scope: this.Scope,
             ClientId: this.ClientId,
-            TenantId: this.TenantId,
             ClientKind: this.ClientKind,
             ClientName: this.ClientName,
             Admins: this.Admins.map(admin => admin.ToJson()),
-            PlanId: this.PlanId,
             Limits: this.Limits.ToJson(),
             State: this.State,
             Version: this.Version,
