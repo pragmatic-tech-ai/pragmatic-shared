@@ -1,6 +1,7 @@
 import { HttpMethod, HttpProblem, InternalApiGuard, RouteAuth } from '@pragmatic-tech-ai/pragmatic-app-host'
 import type { InternalApiCredential, RequestContext, RouteDefinition, RouteTable } from '@pragmatic-tech-ai/pragmatic-app-host'
-import { EntitlementStatement } from '../statement/entitlement-statement.js'
+import type { EntitlementStatement } from '../statement/entitlement-statement.js'
+import { EntitlementStatements } from '../statement/entitlement-statements.js'
 import { EntitlementReceipt, ReceiptOutcome } from './entitlement-receipt.js'
 import type { IEntitlementSink } from './entitlement-sink.js'
 import { EntitlementsLink } from './entitlements-link.js'
@@ -8,7 +9,8 @@ import { EntitlementsLink } from './entitlements-link.js'
 /**
  * The platform admin console's side: authenticates the ledger's bearer, decodes the statement strictly, and hands it
  * to the sink only when its version is newer than the one held (equal: duplicate, older: stale; both answered 200 so
- * the ledger stops resending). Statements of one client are handled one at a time.
+ * the ledger stops resending). Statements of one subject (a client or a tenant) are handled one at a time, and each
+ * subject keeps its own version sequence.
  */
 export class EntitlementReceiver
 {
@@ -28,8 +30,8 @@ export class EntitlementReceiver
     public async Receive(authorization: string | undefined, body: unknown): Promise<EntitlementReceipt>
     {
         this.RequireLink(authorization)
-        const statement = EntitlementStatement.Parse(body)
-        return this.Serialised(statement.ClientId, () => this.Accept(statement))
+        const statement = EntitlementStatements.Parse(body)
+        return this.Serialised(statement.Subject, () => this.Accept(statement))
     }
 
     /** The route to declare on the platform admin console's mesh-facing AppHost. */
@@ -67,7 +69,7 @@ export class EntitlementReceiver
 
     private async Accept(statement: EntitlementStatement): Promise<EntitlementReceipt>
     {
-        const current = await this.sink.CurrentVersion(statement.ClientId)
+        const current = await this.sink.CurrentVersion(statement.Subject)
         if (current !== undefined && statement.Version <= current)
         {
             return new EntitlementReceipt(statement.Version === current ? ReceiptOutcome.Duplicate : ReceiptOutcome.Stale, current)
@@ -76,17 +78,17 @@ export class EntitlementReceiver
         return new EntitlementReceipt(ReceiptOutcome.Applied, statement.Version)
     }
 
-    private Serialised<T>(clientId: string, work: () => Promise<T>): Promise<T>
+    private Serialised<T>(subject: string, work: () => Promise<T>): Promise<T>
     {
-        const previous = this.queues.get(clientId) ?? Promise.resolve()
+        const previous = this.queues.get(subject) ?? Promise.resolve()
         const next = previous.then(work, work)
         const tail = next.catch(() => undefined)
-        this.queues.set(clientId, tail)
+        this.queues.set(subject, tail)
         void tail.then(() =>
         {
-            if (this.queues.get(clientId) === tail)
+            if (this.queues.get(subject) === tail)
             {
-                this.queues.delete(clientId)
+                this.queues.delete(subject)
             }
         })
         return next

@@ -15,16 +15,16 @@ class MemorySink implements IEntitlementSink
     public readonly Applied: EntitlementStatement[] = []
     private readonly versions = new Map<string, number>()
 
-    public async CurrentVersion(clientId: string): Promise<number | undefined>
+    public async CurrentVersion(subject: string): Promise<number | undefined>
     {
         await new Promise(resolve => setTimeout(resolve, 2))
-        return this.versions.get(clientId)
+        return this.versions.get(subject)
     }
 
     public async Apply(statement: EntitlementStatement): Promise<void>
     {
         await new Promise(resolve => setTimeout(resolve, 2))
-        this.versions.set(statement.ClientId, statement.Version)
+        this.versions.set(statement.Subject, statement.Version)
         this.Applied.push(statement)
     }
 }
@@ -55,11 +55,12 @@ describe('entitlement transport', () =>
         assert.deepEqual(sink.Applied.map(statement => statement.Version), [2, 5])
     })
 
-    it('keeps the versions of each client apart', async () =>
+    it('keeps the versions of each subject apart, a client and a same-named tenant included', async () =>
     {
         const sender = new EntitlementSender(host.BaseUrl, credential)
         await sender.Send(Samples.Statement(9, 'acme'))
         assert.equal((await sender.Send(Samples.Statement(1, 'globex'))).Outcome, ReceiptOutcome.Applied)
+        assert.equal((await sender.Send(Samples.TenantStatement(1, 'acme'))).Outcome, ReceiptOutcome.Applied)
     })
 
     it('handles concurrent statements of one client one at a time, so an older one never overwrites a newer one', async () =>
