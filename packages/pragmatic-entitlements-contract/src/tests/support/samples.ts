@@ -3,7 +3,6 @@ import { ClientKind } from '../../client/client-kind.js'
 import { EntitlementLimits, EntitlementState } from '../../entitlement/entitlement.js'
 import { ClientEntitlementStatement } from '../../statement/client-entitlement-statement.js'
 import { TenantEntitlementStatement } from '../../statement/tenant-entitlement-statement.js'
-import type { EntitlementStatementJson, TenantEntitlementStatementJson } from '../../statement/entitlement-statement.js'
 
 /** Sample statements and subjects, in both entitlement scopes. */
 export class Samples
@@ -13,7 +12,7 @@ export class Samples
     public static readonly Other = CentralLoginSubject.Of(Samples.Issuer, 'u2', 'b@acme.com')
 
     /** A client-scope statement body (no tenant, no plan; the `tenants` cap). */
-    public static Json(overrides: Partial<Record<keyof EntitlementStatementJson, unknown>> = {}): Record<string, unknown>
+    public static Json(overrides: Record<string, unknown> = {}): Record<string, unknown>
     {
         return {
             Schema: 2,
@@ -31,7 +30,7 @@ export class Samples
     }
 
     /** A tenant-scope statement body (a tenant, its plan and its `hives`/`verified-domains` budget). */
-    public static TenantJson(overrides: Partial<Record<keyof TenantEntitlementStatementJson, unknown>> = {}): Record<string, unknown>
+    public static TenantJson(overrides: Record<string, unknown> = {}): Record<string, unknown>
     {
         return {
             Schema: 2,
