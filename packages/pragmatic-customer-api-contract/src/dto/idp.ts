@@ -86,18 +86,14 @@ export class ConnectIdpRequest
 
     public ToJson(): ConnectIdpRequestJson
     {
-        const F = ConnectIdpRequest.Field
-        const json: Record<string, unknown> = { [F.ClientId]: this.ClientId, [F.Provider]: this.Provider, [F.ProviderClientId]: this.ProviderClientId, [F.ProviderClientSecret]: this.ProviderClientSecret }
-        ConnectIdpRequest.PutIf(json, F.Issuer, this.Issuer)
-        ConnectIdpRequest.PutIf(json, F.DiscoveryUrl, this.DiscoveryUrl)
-        ConnectIdpRequest.PutIf(json, F.DirectoryTenantId, this.DirectoryTenantId)
-        ConnectIdpRequest.PutIf(json, F.HostedDomain, this.HostedDomain)
-        ConnectIdpRequest.PutIf(json, F.GroupsClaim, this.GroupsClaim)
-        if (this.Scopes !== null)
-        {
-            json[F.Scopes] = [...this.Scopes]
-        }
-        return json as ConnectIdpRequestJson
+        const json: ConnectIdpRequestJson = { ClientId: this.ClientId, Provider: this.Provider, ProviderClientId: this.ProviderClientId, ProviderClientSecret: this.ProviderClientSecret }
+        if (this.Issuer !== null) json.Issuer = this.Issuer
+        if (this.DiscoveryUrl !== null) json.DiscoveryUrl = this.DiscoveryUrl
+        if (this.DirectoryTenantId !== null) json.DirectoryTenantId = this.DirectoryTenantId
+        if (this.HostedDomain !== null) json.HostedDomain = this.HostedDomain
+        if (this.Scopes !== null) json.Scopes = [...this.Scopes]
+        if (this.GroupsClaim !== null) json.GroupsClaim = this.GroupsClaim
+        return json
     }
 
     /** Each provider's required fields, so a request that could not configure the source is refused before it is sent. */
@@ -142,14 +138,6 @@ export class ConnectIdpRequest
             return false
         }
         return url.protocol === 'https:'
-    }
-
-    private static PutIf(json: Record<string, unknown>, field: string, value: string | null): void
-    {
-        if (value !== null)
-        {
-            json[field] = value
-        }
     }
 }
 
@@ -208,7 +196,6 @@ export class IdpConnection
 
     public ToJson(): IdpConnectionJson
     {
-        const F = IdpConnection.Field
-        return { [F.ClientId]: this.ClientId, [F.Provider]: this.Provider, [F.RealmId]: this.RealmId, [F.CallbackUrl]: this.CallbackUrl } as IdpConnectionJson
+        return { ClientId: this.ClientId, Provider: this.Provider, RealmId: this.RealmId, CallbackUrl: this.CallbackUrl }
     }
 }
