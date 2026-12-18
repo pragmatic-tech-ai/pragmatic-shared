@@ -7,6 +7,8 @@ import { EnrolmentStart, EnvironmentRequest, HiveList, HiveView, SuggestedRelaye
 import type { ListHivesRequest, LeaveHiveRequest, RequestEnvironmentRequest, StartEnrolmentRequest, SuggestRelayedLabelRequest } from '../dto/hive.js'
 import { DomainVerification } from '../dto/domain.js'
 import type { DomainVerificationRequest } from '../dto/domain.js'
+import { IdpConnection } from '../dto/idp.js'
+import type { ConnectIdpRequest } from '../dto/idp.js'
 
 /**
  * The personal cabinet's client for the customer API through the platform edge: each call carries the customer's
@@ -71,6 +73,11 @@ export class CustomerApiClient
     public SuggestRelayedLabel(customerToken: string, request: SuggestRelayedLabelRequest): Promise<SuggestedRelayedLabel>
     {
         return this.Call(CustomerOperation.SuggestRelayedLabel, customerToken, request.ToJson(), body => SuggestedRelayedLabel.Parse(body))
+    }
+
+    public ConnectIdp(customerToken: string, request: ConnectIdpRequest): Promise<IdpConnection>
+    {
+        return this.Call(CustomerOperation.ConnectIdp, customerToken, request.ToJson(), body => IdpConnection.Parse(body))
     }
 
     private async Call<T>(operation: CustomerOperation, customerToken: string, body: unknown, parse: (body: unknown) => T): Promise<T>

@@ -8,6 +8,8 @@ export { ConsoleAddressChoice, RelayedLabels, SuggestRelayedLabelRequest, Sugges
 export type { StartEnrolmentRequestJson, EnrolmentStartJson, EnvironmentReportJson, EnvironmentRequestJson, HiveViewJson } from './dto/hive.js'
 export { DomainVerificationRequest, DomainVerification, DomainVerificationState, DomainRecordType, EmailDomain } from './dto/domain.js'
 export type { DomainVerificationJson } from './dto/domain.js'
+export { ConnectIdpRequest, IdpConnection, IdpProvider } from './dto/idp.js'
+export type { ConnectIdpRequestJson, IdpConnectionJson } from './dto/idp.js'
 
 export type { ICustomerApiService } from './transport/customer-api-service.js'
 export { CustomerApiRoutes } from './transport/customer-api-routes.js'

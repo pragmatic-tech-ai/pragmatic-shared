@@ -16,6 +16,7 @@ import {
     RequestEnvironmentRequest, StartEnrolmentRequest, SuggestRelayedLabelRequest, SuggestedRelayedLabel, ConsoleAddressChoice,
 } from '../dto/hive.js'
 import { DomainVerification, DomainVerificationRequest, DomainVerificationState } from '../dto/domain.js'
+import { ConnectIdpRequest, IdpConnection, IdpProvider } from '../dto/idp.js'
 import { ContractHost } from './support/contract-host.js'
 
 class People
@@ -121,6 +122,13 @@ class MemoryPlatform implements ICustomerApiService
     {
         CustomerApiGate.RequireAdmin(request.ClientId, this.Statements.get(request.ClientId), customer)
         return new SuggestedRelayedLabel(request.TenantId + '-7x2')
+    }
+
+    public async ConnectIdp(customer: CentralLoginSubject, request: ConnectIdpRequest): Promise<IdpConnection>
+    {
+        CustomerApiGate.RequireAdmin(request.ClientId, this.Statements.get(request.ClientId), customer)
+        const realm = 'org-' + request.ClientId
+        return new IdpConnection(request.ClientId, request.Provider, realm, 'https://login.pragmatic-tech.ai/realms/' + realm + '/broker/' + request.Provider + '/callback')
     }
 }
 
@@ -257,6 +265,13 @@ describe('customer API: cabinet -> edge -> platform admin console', () =>
         assert.deepEqual([started.State, started.RecordType, started.RecordName], [DomainVerificationState.Pending, 'TXT', '_pragmatic.acme.com'])
         assert.equal((await cabinet.CheckDomainVerification('alice-token', new DomainVerificationRequest('acme', 'acme-main', 'acme.com'))).State, DomainVerificationState.Verified)
         await Refused.With(cabinet.StartDomainVerification('alice-token', new DomainVerificationRequest('acme', 'acme-main', 'localhost')), CustomerErrorCode.InvalidDomain)
+    })
+
+    it('connects a cloud IdP for an admin and returns the callback to register, refusing a stranger', async () =>
+    {
+        const connection = await cabinet.ConnectIdp('alice-token', new ConnectIdpRequest('acme', IdpProvider.Oidc, 'client', 'secret', 'https://idp.acme.com', null, null, null, null, null))
+        assert.deepEqual([connection.RealmId, connection.CallbackUrl], ['org-acme', 'https://login.pragmatic-tech.ai/realms/org-acme/broker/oidc/callback'])
+        await Refused.With(cabinet.ConnectIdp('mallory-token', new ConnectIdpRequest('acme', IdpProvider.Google, 'client', 'secret', null, null, null, null, null, null)), CustomerErrorCode.NotAdminOfClient)
     })
 
     it('reports a console that does not answer as unavailable, through the edge', async () =>

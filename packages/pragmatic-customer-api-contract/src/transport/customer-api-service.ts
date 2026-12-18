@@ -2,6 +2,7 @@ import type { CentralLoginSubject } from '@pragmatic-tech-ai/pragmatic-entitleme
 import type { CreateTenantRequest, ListTenantsRequest, TenantView } from '../dto/tenant.js'
 import type { StartEnrolmentRequest, EnrolmentStart, ListHivesRequest, HiveView, LeaveHiveRequest, RequestEnvironmentRequest, EnvironmentRequest, SuggestRelayedLabelRequest, SuggestedRelayedLabel } from '../dto/hive.js'
 import type { DomainVerificationRequest, DomainVerification } from '../dto/domain.js'
+import type { ConnectIdpRequest, IdpConnection } from '../dto/idp.js'
 
 /**
  * What the platform admin console implements behind the customer API. `customer` is the caller's verified
@@ -21,4 +22,6 @@ export interface ICustomerApiService
     RequestEnvironment(customer: CentralLoginSubject, request: RequestEnvironmentRequest): Promise<EnvironmentRequest>
     /** A free, valid label for a relayed hive of the tenant. Side-effect free: nothing is reserved or issued. */
     SuggestRelayedLabel(customer: CentralLoginSubject, request: SuggestRelayedLabelRequest): Promise<SuggestedRelayedLabel>
+    /** Attach the org's cloud IdP to its parent realm; the result names the callback to register at the provider (T-B4). */
+    ConnectIdp(customer: CentralLoginSubject, request: ConnectIdpRequest): Promise<IdpConnection>
 }

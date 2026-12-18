@@ -12,6 +12,7 @@ export enum CustomerOperation
     LeaveHive = 'leave-hive',
     RequestEnvironment = 'request-environment',
     SuggestRelayedLabel = 'suggest-relayed-label',
+    ConnectIdp = 'connect-idp',
 }
 
 /**
