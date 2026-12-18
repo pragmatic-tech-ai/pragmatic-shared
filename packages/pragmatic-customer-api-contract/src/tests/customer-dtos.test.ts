@@ -5,6 +5,7 @@ import { EntitlementDecision } from '@pragmatic-tech-ai/pragmatic-entitlements-c
 import { CreateTenantRequest, TenantList } from '../dto/tenant.js'
 import { ConsoleAddressChoice, RelayedLabels, EnrolmentStart, HiveLevel, HiveList, StartEnrolmentRequest, SuggestedRelayedLabel, SuggestRelayedLabelRequest } from '../dto/hive.js'
 import { DomainVerification, DomainVerificationRequest, EmailDomain } from '../dto/domain.js'
+import { ConnectIdpRequest, IdpConnection } from '../dto/idp.js'
 import { CustomerApiError, CustomerErrorCode, CustomerErrorCodes, NotEntitledReason } from '../errors/customer-api-error.js'
 import { CustomerApiLink, CustomerOperation } from '../customer-api-link.js'
 
@@ -32,6 +33,25 @@ describe('customer API DTOs', () =>
         Dto.RoundTrips(value => StartEnrolmentRequest.Parse(value), { ClientId: 'acme', TenantId: 'acme-main', Level: 'enrolled', ConsoleAddress: 'relayed-hive-subdomain', Label: 'acme-7x2' })
         Dto.RoundTrips(value => SuggestRelayedLabelRequest.Parse(value), { ClientId: 'acme', TenantId: 'acme-main' })
         Dto.RoundTrips(value => SuggestedRelayedLabel.Parse(value), { Label: 'acme-7x2' })
+    })
+
+    it('round-trips the connect-IdP DTOs for each provider', () =>
+    {
+        Dto.RoundTrips(value => ConnectIdpRequest.Parse(value), { ClientId: 'acme', Provider: 'google', ProviderClientId: 'gid', ProviderClientSecret: 'gsecret', HostedDomain: 'acme.com' })
+        Dto.RoundTrips(value => ConnectIdpRequest.Parse(value), { ClientId: 'acme', Provider: 'entra', ProviderClientId: 'eid', ProviderClientSecret: 'esecret', DirectoryTenantId: 'dir-1' })
+        Dto.RoundTrips(value => ConnectIdpRequest.Parse(value), { ClientId: 'acme', Provider: 'oidc', ProviderClientId: 'oid', ProviderClientSecret: 'osecret', Issuer: 'https://idp.acme.com', DiscoveryUrl: 'https://idp.acme.com/.well-known/openid-configuration', Scopes: ['openid', 'email'], GroupsClaim: 'groups' })
+        Dto.RoundTrips(value => IdpConnection.Parse(value), { ClientId: 'acme', Provider: 'oidc', RealmId: 'org-acme', CallbackUrl: 'https://login.pragmatic-tech.ai/realms/org-acme/broker/oidc/callback' })
+    })
+
+    it('holds a connect-IdP request to its provider and to https upstreams', () =>
+    {
+        assert.throws(() => ConnectIdpRequest.Parse({ ClientId: 'acme', Provider: 'entra', ProviderClientId: 'eid', ProviderClientSecret: 'esecret' }), (err: unknown) => err instanceof CustomerApiError && err.CustomerCode === CustomerErrorCode.InvalidRequest)
+        assert.throws(() => ConnectIdpRequest.Parse({ ClientId: 'acme', Provider: 'oidc', ProviderClientId: 'oid', ProviderClientSecret: 'osecret' }), (err: unknown) => err instanceof CustomerApiError && err.CustomerCode === CustomerErrorCode.InvalidRequest)
+        assert.throws(() => ConnectIdpRequest.Parse({ ClientId: 'acme', Provider: 'oidc', ProviderClientId: 'oid', ProviderClientSecret: 'osecret', Issuer: 'http://idp.acme.com' }), (err: unknown) => err instanceof CustomerApiError && err.CustomerCode === CustomerErrorCode.InvalidRequest)
+        assert.throws(() => ConnectIdpRequest.Parse({ ClientId: 'acme', Provider: 'oidc', ProviderClientId: 'oid', ProviderClientSecret: 'osecret', Issuer: 'not a url' }), (err: unknown) => err instanceof CustomerApiError && err.CustomerCode === CustomerErrorCode.InvalidRequest)
+        assert.throws(() => ConnectIdpRequest.Parse({ ClientId: 'acme', Provider: 'saml', ProviderClientId: 'oid', ProviderClientSecret: 'osecret' }), BadRequestProblem)
+        const google = ConnectIdpRequest.Parse({ ClientId: 'acme', Provider: 'google', ProviderClientId: 'gid', ProviderClientSecret: 'gsecret' })
+        assert.deepEqual([google.HostedDomain, google.Issuer, google.Scopes], [null, null, null])
     })
 
     it('parses an own-domain request with the console address absent, and writes it back unchanged', () =>

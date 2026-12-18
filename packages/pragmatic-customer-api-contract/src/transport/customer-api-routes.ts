@@ -7,6 +7,7 @@ import { CustomerApiError, CustomerErrorCode } from '../errors/customer-api-erro
 import { CreateTenantRequest, ListTenantsRequest, TenantList } from '../dto/tenant.js'
 import { HiveList, LeaveHiveRequest, ListHivesRequest, RequestEnvironmentRequest, StartEnrolmentRequest, SuggestRelayedLabelRequest } from '../dto/hive.js'
 import { DomainVerificationRequest } from '../dto/domain.js'
+import { ConnectIdpRequest } from '../dto/idp.js'
 import type { ICustomerApiService } from './customer-api-service.js'
 
 /**
@@ -84,6 +85,8 @@ export class CustomerApiRoutes
                 return (await service.RequestEnvironment(customer, RequestEnvironmentRequest.Parse(body))).ToJson()
             case CustomerOperation.SuggestRelayedLabel:
                 return (await service.SuggestRelayedLabel(customer, SuggestRelayedLabelRequest.Parse(body))).ToJson()
+            case CustomerOperation.ConnectIdp:
+                return (await service.ConnectIdp(customer, ConnectIdpRequest.Parse(body))).ToJson()
         }
     }
 }
