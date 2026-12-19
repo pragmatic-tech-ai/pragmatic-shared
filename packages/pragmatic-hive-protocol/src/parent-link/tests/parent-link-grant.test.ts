@@ -15,7 +15,7 @@ const Material: ParentLinkMaterial = {
     Issuer: 'https://login.pragmatic-tech.ai/realms/org-acme',
     ClientId: 'broker-acme',
     ClientSecret: 'VGhpcy1pcy1hLXRlc3Qtc2VjcmV0LTMyLWJ5dGVz',
-    Group: '/operators',
+    Groups: ['/operators', '/tenant-admins/acme'],
     GroupsClaim: undefined,
 }
 
@@ -39,11 +39,13 @@ class GrantWorld
 
 describe('ParentLinkGrant', () =>
 {
-    it('round-trips through JSON, stamping the lifetime and carrying an optional groups claim', () =>
+    it('round-trips through JSON, stamping the lifetime and carrying the two-tier operator groups and an optional groups claim', () =>
     {
         const grant = ParentLinkGrant.Issue(GrantWorld.HiveId, Material, new Date('2026-12-18T00:00:00.000Z'))
         assert.equal(grant.ExpiresAt.getTime() - grant.IssuedAt.getTime(), ParentLinkGrant.LifetimeMs)
         assert.equal(grant.GroupsClaim, null)
+        // Both the org-admin group and the per-tenant admin group survive the round trip, in order.
+        assert.deepEqual([...grant.Groups], ['/operators', '/tenant-admins/acme'])
         assert.deepEqual(ParentLinkGrant.Parse(grant.ToJson()).ToJson(), grant.ToJson())
 
         const withClaim = ParentLinkGrant.Issue(GrantWorld.HiveId, { ...Material, GroupsClaim: 'groups' }, new Date('2026-12-18T00:00:00.000Z'))
@@ -55,8 +57,12 @@ describe('ParentLinkGrant', () =>
     {
         const good = ParentLinkGrant.Issue(GrantWorld.HiveId, Material, new Date('2026-12-18T00:00:00.000Z')).ToJson()
         assert.throws(() => ParentLinkGrant.Parse({ ...good, Extra: 'x' }), ProtocolDecodeError)
-        const { Group: _dropped, ...withoutGroup } = good
-        assert.throws(() => ParentLinkGrant.Parse(withoutGroup), ProtocolDecodeError)
+        const { Groups: _dropped, ...withoutGroups } = good
+        assert.throws(() => ParentLinkGrant.Parse(withoutGroups), ProtocolDecodeError)
+        // An empty group set is refused: a parent link must map at least the org-admin group.
+        assert.throws(() => ParentLinkGrant.Parse({ ...good, Groups: [] }), ProtocolDecodeError)
+        // A malformed group entry (a space is outside the Subject pattern) is refused.
+        assert.throws(() => ParentLinkGrant.Parse({ ...good, Groups: ['has spaces'] }), ProtocolDecodeError)
         assert.throws(() => ParentLinkGrant.Parse({ ...good, Issuer: 'http://insecure.example/realms/x' }), ProtocolDecodeError)
         assert.throws(() => ParentLinkGrant.Parse({ ...good, ClientSecret: 'has spaces and symbols !' }), ProtocolDecodeError)
     })
