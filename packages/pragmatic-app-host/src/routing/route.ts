@@ -2,6 +2,7 @@ import type { WebSocket } from 'ws'
 import type { HttpMethod } from '../http/http-method.js'
 import type { AutomationCeiling } from '../automation/automation-ceiling.js'
 import type { ActionVariant } from '../automation/action-variant.js'
+import type { ObjectTagGovernance } from '../automation/object-tag.js'
 import type { RequestContext } from './request-context.js'
 import type { SocketContext } from './socket-context.js'
 import type { IncomingMessage } from 'node:http'
@@ -46,6 +47,10 @@ export interface RouteDefinition
     ActionId?: string
     /** The automation ceiling for this route's action — the reviewed security artifact. Required alongside ActionId. */
     Ceiling?: AutomationCeiling
+    /** Governs this action by its target object's tags: the gate folds the tag profile (ObjectTags.GrantFor) for the
+     *  declared impact into the effective level, clamped by the code ceiling. The target object is named by a path
+     *  parameter. Absent: the object's tags do not affect this route. */
+    TagGovernance?: ObjectTagGovernance
     /** Discriminated actions on this route, tried in order against the request's params and body: the first whose
      *  Applies is true supplies the action id and ceiling. The route's own ActionId/Ceiling is the fallback and must
      *  be the most restrictive. */

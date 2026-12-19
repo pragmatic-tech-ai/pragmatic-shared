@@ -32,6 +32,12 @@ export class AutomationLevels
         return AutomationLevels.Rank(a) <= AutomationLevels.Rank(b) ? a : b
     }
 
+    /** The higher of the two levels. */
+    public static Max(a: AutomationCeiling, b: AutomationCeiling): AutomationCeiling
+    {
+        return AutomationLevels.Rank(a) >= AutomationLevels.Rank(b) ? a : b
+    }
+
     /** The level named by exactly one of the enum's string values; anything else is undefined. */
     public static Parse(value: unknown): AutomationCeiling | undefined
     {

@@ -1,7 +1,9 @@
 import type { Route } from '../routing/route-table.js'
 import { JsonApi } from '../http/json-api.js'
-import { AutomationCeiling } from './automation-ceiling.js'
+import { AutomationCeiling, AutomationLevels } from './automation-ceiling.js'
 import type { IAutomationPolicyRepository } from './automation-policy-repository.js'
+import { ObjectTags } from './object-tag.js'
+import type { IObjectTagSource, ObjectTag, ObjectTagGovernance } from './object-tag.js'
 import { Approval, ApprovalIds, ApprovalPreview, ApprovalStatus, RequestDigest } from './approval.js'
 import type { IApprovalRepository } from './approval-repository.js'
 import { RouteCatalogue } from './route-catalogue.js'
@@ -93,6 +95,9 @@ export interface AutomationGateOptions
     Notifier?: IApprovalNotifier
     /** Bounds on the notifications the host runs. Default: 16 at once, each given up (logged) after 120 s. */
     NotifyLimit?: NotifyLimit
+    /** Resolves a target object's tags for a route that declares TagGovernance; absent: such a route fails closed to
+     *  an untagged (Production) object, i.e. tags never raise autonomy. */
+    TagSource?: IObjectTagSource
 }
 
 /** How many approval notifications the host runs at once, and how long it waits for one before logging it as timed
@@ -121,6 +126,9 @@ export class AutomationGate
     public readonly Console: string | undefined
     /** The bounds the host applies to notifications. */
     public readonly NotifyLimit: Readonly<NotifyLimit>
+    /** Resolves a tagged target object's tags; undefined when no source was wired (tag-governed routes then fail
+     *  closed to Production). */
+    public readonly TagSource: IObjectTagSource | undefined
 
     public constructor(
         public readonly Policies: IAutomationPolicyRepository,
@@ -141,6 +149,7 @@ export class AutomationGate
         this.Links = options.Links
         this.Notifier = options.Notifier
         this.Console = options.Console
+        this.TagSource = options.TagSource
         this.NotifyLimit = Object.freeze({ MaxInFlight: limit.MaxInFlight, DeadlineMs: limit.DeadlineMs })
     }
 
@@ -160,6 +169,40 @@ export class AutomationGate
         return this.Links?.For(approval.Id)
     }
 
+    /** The effective level after folding the target object's tags for a tag‑governed route: the tag profile for the
+     *  route's impact (ObjectTags.GrantFor), taken as a Min with the policy level so tags only ever lower autonomy
+     *  below the code ceiling. A route without TagGovernance is returned unchanged. */
+    private async LevelWithTags(input: GateInput, level: AutomationCeiling): Promise<AutomationCeiling>
+    {
+        const governance = input.Route.TagGovernance
+        if (governance === undefined)
+        {
+            return level
+        }
+        const tags = await this.TagsFor(governance, input)
+        return AutomationLevels.Min(level, ObjectTags.GrantFor(tags, governance.Impact))
+    }
+
+    /** The tags on the object the action targets, read from the request's path parameter through the tag source. An
+     *  absent source, a missing parameter, or a source that throws yields no tags, so the object is treated as
+     *  untagged (Production) and tag resolution fails closed to the supervised floor. */
+    private async TagsFor(governance: ObjectTagGovernance, input: GateInput): Promise<readonly ObjectTag[]>
+    {
+        const id = input.Params.get(governance.Param)
+        if (this.TagSource === undefined || id === undefined || id.length === 0)
+        {
+            return []
+        }
+        try
+        {
+            return await this.TagSource.TagsOf(governance.Kind, id)
+        }
+        catch
+        {
+            return []
+        }
+    }
+
     public async Decide(input: GateInput): Promise<GateDecision>
     {
         const resolved = RouteCatalogue.Resolve(input.Route, AutomationGate.Probe(input))
@@ -170,7 +213,7 @@ export class AutomationGate
         const actionId = resolved.ActionId
         const now = this.Clock()
         const policy = await this.Policies.Load()
-        const level = policy.EffectiveLevel(actionId, resolved.Ceiling, input.Principal)
+        const level = await this.LevelWithTags(input, policy.EffectiveLevel(actionId, resolved.Ceiling, input.Principal))
 
         if (level === AutomationCeiling.None)
         {

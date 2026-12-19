@@ -12,6 +12,8 @@ import { ApprovalStatus } from '../approval.js'
 import { AutomationGate, GateConflictReason, GateDecisionKind, GateRefuseReason } from '../automation-gate.js'
 import type { GateDecision, GateInput } from '../automation-gate.js'
 import { AutomationLinks } from '../automation-links.js'
+import { ObjectImpact, ObjectKind, ObjectTag } from '../object-tag.js'
+import type { IObjectTagSource } from '../object-tag.js'
 
 class Fixture
 {
@@ -305,5 +307,108 @@ describe('AutomationGate', () =>
         assert.equal(new AutomationGate(policies, approvals, () => Fixture.Now, { Links: links }).Links, links)
         assert.equal(new AutomationGate(policies, approvals).Links, undefined)
         assert.equal(new AutomationGate(policies, approvals, () => Fixture.Now).Links, undefined)
+    })
+})
+
+/** The target-object-tag governance fold: a tag‑governed route's level is lowered by its target object's tag profile,
+ *  clamped by the code ceiling, and fails closed to Production (supervised) when the object is untagged or unknown. */
+class TagFixture
+{
+    public clock = Fixture.Now
+    public readonly Policies = new InMemoryAutomationPolicyRepository()
+    public readonly Approvals = new InMemoryApprovalRepository()
+    public tags: ObjectTag[] = []
+    public throwOnLookup = false
+    private readonly source: IObjectTagSource = { TagsOf: async () => { if (this.throwOnLookup) { throw new Error('boom') } return this.tags } }
+    public readonly Gate = new AutomationGate(this.Policies, this.Approvals, () => this.clock, { TagSource: this.source })
+    public readonly GateNoSource = new AutomationGate(this.Policies, this.Approvals, () => this.clock)
+
+    public static Governed(ceiling: AutomationCeiling, impact: ObjectImpact): Route
+    {
+        return Fixture.Route({ ActionId: 'platform.tenant.op', Ceiling: ceiling, TagGovernance: { Kind: ObjectKind.Tenant, Param: 'tenantId', Impact: impact } })
+    }
+
+    public static Input(route: Route): GateInput
+    {
+        return { Route: route, Params: new Map([['tenantId', 't-1']]), Method: 'POST', Path: '/x', Query: new URLSearchParams(), Body: Buffer.from('{}'), Principal: Fixture.Principal, ApprovalId: undefined }
+    }
+}
+
+describe('AutomationGate: object-tag governance', () =>
+{
+    test('an untagged target fails closed to supervised, even on an autonomous-ceiling create route', async () =>
+    {
+        const f = new TagFixture()
+        f.tags = []
+        const d = await f.Gate.Decide(TagFixture.Input(TagFixture.Governed(AutomationCeiling.Autonomous, ObjectImpact.Create)))
+        assert.equal(d.Kind, GateDecisionKind.Queued)
+    })
+
+    test('a temporary target runs an autonomous create with no approval', async () =>
+    {
+        const f = new TagFixture()
+        f.tags = [ObjectTag.Temporary]
+        const d = await f.Gate.Decide(TagFixture.Input(TagFixture.Governed(AutomationCeiling.Autonomous, ObjectImpact.Create)))
+        assert.equal(d.Kind, GateDecisionKind.Run)
+    })
+
+    test('temporary frees create/mutate but not delete; teardown frees delete', async () =>
+    {
+        const f = new TagFixture()
+        f.tags = [ObjectTag.Temporary]
+        assert.equal((await f.Gate.Decide(TagFixture.Input(TagFixture.Governed(AutomationCeiling.Autonomous, ObjectImpact.Delete)))).Kind, GateDecisionKind.Queued)
+        f.tags = [ObjectTag.Teardown]
+        assert.equal((await f.Gate.Decide(TagFixture.Input(TagFixture.Governed(AutomationCeiling.Autonomous, ObjectImpact.Delete)))).Kind, GateDecisionKind.Run)
+        f.tags = [ObjectTag.Temporary, ObjectTag.Teardown]
+        assert.equal((await f.Gate.Decide(TagFixture.Input(TagFixture.Governed(AutomationCeiling.Autonomous, ObjectImpact.Delete)))).Kind, GateDecisionKind.Run)
+    })
+
+    test('no tag frees an irreversible action — the hard cap holds for temporary+teardown', async () =>
+    {
+        const f = new TagFixture()
+        f.tags = [ObjectTag.Temporary, ObjectTag.Teardown]
+        const d = await f.Gate.Decide(TagFixture.Input(TagFixture.Governed(AutomationCeiling.Autonomous, ObjectImpact.Irreversible)))
+        assert.equal(d.Kind, GateDecisionKind.Queued)
+    })
+
+    test('production present dominates a test tag — stays supervised', async () =>
+    {
+        const f = new TagFixture()
+        f.tags = [ObjectTag.Production, ObjectTag.Temporary]
+        const d = await f.Gate.Decide(TagFixture.Input(TagFixture.Governed(AutomationCeiling.Autonomous, ObjectImpact.Create)))
+        assert.equal(d.Kind, GateDecisionKind.Queued)
+    })
+
+    test('a tag cannot raise autonomy above the code ceiling', async () =>
+    {
+        const f = new TagFixture()
+        f.tags = [ObjectTag.Temporary]
+        const d = await f.Gate.Decide(TagFixture.Input(TagFixture.Governed(AutomationCeiling.Supervised, ObjectImpact.Create)))
+        assert.equal(d.Kind, GateDecisionKind.Queued)
+    })
+
+    test('a source that throws fails closed to supervised', async () =>
+    {
+        const f = new TagFixture()
+        f.tags = [ObjectTag.Temporary]
+        f.throwOnLookup = true
+        const d = await f.Gate.Decide(TagFixture.Input(TagFixture.Governed(AutomationCeiling.Autonomous, ObjectImpact.Create)))
+        assert.equal(d.Kind, GateDecisionKind.Queued)
+    })
+
+    test('a governed route with no tag source wired fails closed to supervised', async () =>
+    {
+        const f = new TagFixture()
+        const d = await f.GateNoSource.Decide(TagFixture.Input(TagFixture.Governed(AutomationCeiling.Autonomous, ObjectImpact.Create)))
+        assert.equal(d.Kind, GateDecisionKind.Queued)
+    })
+
+    test('a route without TagGovernance is unaffected by tags (autonomous runs)', async () =>
+    {
+        const f = new TagFixture()
+        f.tags = []
+        const route = Fixture.Route({ ActionId: 'platform.tenant.op', Ceiling: AutomationCeiling.Autonomous })
+        const d = await f.Gate.Decide(TagFixture.Input(route))
+        assert.equal(d.Kind, GateDecisionKind.Run)
     })
 })
