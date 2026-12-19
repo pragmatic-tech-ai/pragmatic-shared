@@ -1,6 +1,7 @@
 import type { HttpMethod } from '../http/http-method.js'
 import { HttpMethods } from '../http/http-method.js'
 import type { AutomationCeiling } from '../automation/automation-ceiling.js'
+import type { ObjectTagGovernance } from '../automation/object-tag.js'
 import type { RouteDefinition, SocketRouteDefinition } from './route.js'
 import { RoutePattern } from './route-pattern.js'
 
@@ -46,6 +47,12 @@ export class Route
     public get Reads(): boolean
     {
         return this.Definition.Reads ?? false
+    }
+
+    /** The object-tag governance for this route's action, or undefined when its target object's tags do not apply. */
+    public get TagGovernance(): ObjectTagGovernance | undefined
+    {
+        return this.Definition.TagGovernance
     }
 }
 
