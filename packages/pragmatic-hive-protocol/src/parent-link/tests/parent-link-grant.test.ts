@@ -19,6 +19,8 @@ const Material: ParentLinkMaterial = {
     GroupsClaim: undefined,
 }
 
+const ThrowawayCa = '-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUTESTONLYTESTONLYTESTONLY0123456wCgYIKoZIzj0EAwIw\n-----END CERTIFICATE-----\n'
+
 class GrantWorld
 {
     public static readonly HiveId = 'acme-hive'
@@ -51,6 +53,26 @@ describe('ParentLinkGrant', () =>
         const withClaim = ParentLinkGrant.Issue(GrantWorld.HiveId, { ...Material, GroupsClaim: 'groups' }, new Date('2026-12-18T00:00:00.000Z'))
         assert.equal(withClaim.GroupsClaim, 'groups')
         assert.equal(ParentLinkGrant.Parse(withClaim.ToJson()).GroupsClaim, 'groups')
+    })
+
+    it('carries a private parent CA only when one is supplied, and a grant without one keeps the shape older hives accept', () =>
+    {
+        const issuedAt = new Date('2026-12-18T00:00:00.000Z')
+        const plain = ParentLinkGrant.Issue(GrantWorld.HiveId, Material, issuedAt)
+        assert.equal(plain.Ca, null)
+        assert.equal(Object.hasOwn(plain.ToJson(), 'Ca'), false)
+
+        const withCa = ParentLinkGrant.Issue(GrantWorld.HiveId, { ...Material, Ca: ThrowawayCa }, issuedAt)
+        assert.equal(withCa.Ca, ThrowawayCa)
+        assert.equal(ParentLinkGrant.Parse(withCa.ToJson()).Ca, ThrowawayCa)
+        assert.deepEqual(ParentLinkGrant.Parse(withCa.ToJson()).ToJson(), withCa.ToJson())
+
+        // A CA that is not a PEM certificate, or that is oversized, or that is null, is refused.
+        const good = withCa.ToJson()
+        assert.throws(() => ParentLinkGrant.Parse({ ...good, Ca: 'not a certificate' }), ProtocolDecodeError)
+        assert.throws(() => ParentLinkGrant.Parse({ ...good, Ca: null }), ProtocolDecodeError)
+        const oversized = '-----BEGIN CERTIFICATE-----\n' + 'A'.repeat(40000) + '\n-----END CERTIFICATE-----\n'
+        assert.throws(() => ParentLinkGrant.Parse({ ...good, Ca: oversized }), ProtocolDecodeError)
     })
 
     it('refuses an unknown or missing member and a malformed field', () =>

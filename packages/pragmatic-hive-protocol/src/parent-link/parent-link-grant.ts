@@ -11,6 +11,7 @@ class ParentLinkGrantFields
     public static readonly ClientSecret = 'ClientSecret'
     public static readonly Groups = 'Groups'
     public static readonly GroupsClaim = 'GroupsClaim'
+    public static readonly Ca = 'Ca'
     public static readonly IssuedAt = 'IssuedAt'
     public static readonly ExpiresAt = 'ExpiresAt'
     /** The broker client secret: base64url, as the provisioner mints it (`randomBytes(32).base64url`), bounded. */
@@ -19,6 +20,9 @@ class ParentLinkGrantFields
     public static readonly NamePattern = ProtocolNames.Subject
     /** A tenant realm maps at least its org-admin group, and in the two-tier model its own per-tenant group too; a handful of groups is ample. */
     public static readonly MaxGroups = 16
+    /** A PEM certificate bundle (a private parent's CA): bounded, and it must carry at least one certificate block. */
+    public static readonly CaMaxLength = 32768
+    public static readonly CaPattern = /^-----BEGIN CERTIFICATE-----[\x20-\x7e\r\n]*-----END CERTIFICATE-----\s*$/
 }
 
 /**
@@ -58,6 +62,8 @@ export interface ParentLinkGrantJson
     ClientSecret: string
     Groups: string[]
     GroupsClaim: string | null
+    /** The parent's private CA (PEM); the member is absent when the parent chains to a public root. */
+    Ca?: string
     IssuedAt: string
     ExpiresAt: string
 }
@@ -67,7 +73,9 @@ export interface ParentLinkGrantJson
  * addressed to the hive): the org parent's OIDC `Issuer` the tenant realm delegates human sign-in to, the broker
  * `ClientId`/`ClientSecret` registered for this tenant at that parent, the operator `Groups` that map to the tenant
  * `admin` role (the org-admin group every tenant maps, plus this tenant's own per-tenant admin group — two-tier), and the
- * optional `GroupsClaim` when the parent does not use the default. The hive writes these into the
+ * optional `GroupsClaim` when the parent does not use the default, and the optional `Ca` (PEM) when the parent's TLS
+ * certificate chains to a private CA (a throwaway parent of a test tenant) the tenant realm must trust for that parent only.
+ * The `Ca` member is present only then, so a grant for an ordinary tenant keeps the shape hives that predate it accept. The hive writes these into the
  * `pragmatic-parent-link` Secret the enrolment seeder reads. Confidentiality in flight is the enrolled TLS channel's
  * (as the registry grant's is); authenticity and the bind to this hive are the trust-root signature plus the re-check
  * that `HiveId` equals the envelope audience.
@@ -86,6 +94,7 @@ export class ParentLinkGrant
         ParentLinkGrantFields.IssuedAt,
         ParentLinkGrantFields.ExpiresAt,
     ]
+    private static readonly MembersWithCa: readonly string[] = [...ParentLinkGrant.Members, ParentLinkGrantFields.Ca]
 
     private constructor(
         public readonly HiveId: string,
@@ -95,7 +104,9 @@ export class ParentLinkGrant
         public readonly Groups: readonly string[],
         public readonly GroupsClaim: string | null,
         public readonly IssuedAt: Date,
-        public readonly ExpiresAt: Date)
+        public readonly ExpiresAt: Date,
+        /** The parent's private CA (PEM) to trust for that parent only, or null when it chains to a public root. */
+        public readonly Ca: string | null = null)
     {
     }
 
@@ -111,13 +122,15 @@ export class ParentLinkGrant
             GroupsClaim: link.GroupsClaim ?? null,
             IssuedAt: issuedAt.toISOString(),
             ExpiresAt: new Date(issuedAt.getTime() + ParentLinkGrant.LifetimeMs).toISOString(),
+            ...(link.Ca === undefined ? {} : { Ca: link.Ca }),
         })
     }
 
     public static Parse(value: unknown, path: string = StrictFields.Root): ParentLinkGrant
     {
         const F = ParentLinkGrantFields
-        const fields = StrictFields.Exactly(value, ParentLinkGrant.Members, path)
+        const withCa = StrictFields.IsObject(value) && Object.hasOwn(value, F.Ca)
+        const fields = StrictFields.Exactly(value, withCa ? ParentLinkGrant.MembersWithCa : ParentLinkGrant.Members, path)
         const groups = fields.Array(F.Groups, F.MaxGroups, (entry, at) => StrictFields.StringAt(entry, at, { Pattern: F.NamePattern }))
         if (groups.length === 0)
         {
@@ -132,7 +145,8 @@ export class ParentLinkGrant
             groups,
             fields.NullableString(F.GroupsClaim, { Pattern: F.NamePattern }),
             fields.Timestamp(F.IssuedAt),
-            fields.Timestamp(F.ExpiresAt))
+            fields.Timestamp(F.ExpiresAt),
+            withCa ? fields.String(F.Ca, { Pattern: F.CaPattern, Max: F.CaMaxLength }) : null)
     }
 
     public ToJson(): ParentLinkGrantJson
@@ -146,6 +160,7 @@ export class ParentLinkGrant
             GroupsClaim: this.GroupsClaim,
             IssuedAt: this.IssuedAt.toISOString(),
             ExpiresAt: this.ExpiresAt.toISOString(),
+            ...(this.Ca === null ? {} : { Ca: this.Ca }),
         }
     }
 }
@@ -159,4 +174,6 @@ export interface ParentLinkMaterial
     /** The parent operator groups that map to the tenant `admin` role: the org-admin group plus this tenant's own per-tenant admin group (two-tier). At least one. */
     Groups: readonly string[]
     GroupsClaim: string | undefined
+    /** The parent's private CA (PEM) the tenant realm trusts for that parent only; undefined when the parent chains to a public root. */
+    Ca?: string
 }
