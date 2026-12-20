@@ -69,6 +69,8 @@ export type { RegistryGrantJson } from './registry/registry-grant.js'
 export { RegistryGrantToken } from './registry/registry-grant-token.js'
 export { ParentLinkGrant, ParentLinkRequest } from './parent-link/parent-link-grant.js'
 export type { ParentLinkGrantJson, ParentLinkMaterial } from './parent-link/parent-link-grant.js'
+export { ControlPlaneUpgrade } from './control-plane/control-plane-upgrade.js'
+export type { ControlPlaneUpgradeJson, ControlPlaneUpgradeOptions } from './control-plane/control-plane-upgrade.js'
 
 export type { IAgentChannel } from './channel/agent-channel.js'
 export { AgentExchangeLink, AgentExchangeRefusal } from './channel/agent-exchange-link.js'

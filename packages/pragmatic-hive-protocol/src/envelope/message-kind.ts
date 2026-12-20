@@ -32,6 +32,7 @@ export enum MessageKind
     ConsoleAdvertAccepted = 'platform.console-advert-accepted',
     ConsoleDomainVerify = 'hive.console-domain-verify',
     ConsoleDomainVerified = 'platform.console-domain-verified',
+    ControlPlaneUpgrade = 'platform.control-plane-upgrade',
 }
 
 /** How long a kind of message may be valid, and how much clock skew between the two parties is tolerated. */
@@ -103,6 +104,7 @@ export class MessageKinds
         [MessageKind.ConsoleAdvertAccepted, new MessageKindRule(MessageKinds.Platform, MessageKinds.Hive, false, FreshnessPolicy.Exchange)],
         [MessageKind.ConsoleDomainVerify, new MessageKindRule(MessageKinds.Hive, MessageKinds.Platform, false, FreshnessPolicy.Exchange)],
         [MessageKind.ConsoleDomainVerified, new MessageKindRule(MessageKinds.Platform, MessageKinds.Hive, false, FreshnessPolicy.Exchange)],
+        [MessageKind.ControlPlaneUpgrade, new MessageKindRule(MessageKinds.Platform, MessageKinds.Host, false, FreshnessPolicy.Standing)],
     ])
 
     public static Rule(kind: MessageKind): MessageKindRule
