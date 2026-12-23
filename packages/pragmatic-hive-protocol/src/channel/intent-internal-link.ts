@@ -118,7 +118,7 @@ export class KeptIntentView
         return new KeptIntentView(
             intentId,
             fields.String(F.IntentDigest, { Pattern: ProtocolNames.Digest }),
-            fields.Enum(F.Level, HiveLevels.Pulling),
+            fields.Enum(F.Level, HiveLevels.IntentCarrying),
             fields.Read(F.Action, (raw, at) => IntentActions.Parse(raw, at)),
             fields.Timestamp(F.IssuedAt),
             fields.Timestamp(F.ExpiresAt),

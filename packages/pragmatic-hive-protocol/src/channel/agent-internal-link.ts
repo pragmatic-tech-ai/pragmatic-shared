@@ -34,7 +34,7 @@ export class HiveEnrolmentCall
     private static readonly Field = { Code: 'Code', Level: 'Level', ConsoleAddress: 'ConsoleAddress' } as const
     private static readonly Members: readonly string[] = Object.values(HiveEnrolmentCall.Field)
     /** The levels the console may ask for: Hosted is enrolled by the host agent only. */
-    public static readonly Levels: readonly HiveLevel[] = HiveLevels.Pulling
+    public static readonly Levels: readonly HiveLevel[] = HiveLevels.SelfEnrolling
 
     private constructor(public readonly Code: string, public readonly Level: HiveLevel, public readonly ConsoleAddress: ConsoleAddress)
     {

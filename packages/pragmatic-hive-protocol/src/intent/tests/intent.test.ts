@@ -68,31 +68,32 @@ describe('IntentActions', () =>
 
 describe('Intent', () =>
 {
-    it('is issued under Enrolled or Delegated only', () =>
+    it('is issued under any enrolling level; only Enrolled requires approval', () =>
     {
         assert.equal(Intent.Create('i-1', HiveLevel.Enrolled, Samples.Component()).RequiresApproval, true)
         assert.equal(Intent.Create('i-1', HiveLevel.Delegated, Samples.Component()).RequiresApproval, false)
-        assert.throws(() => Intent.Create('i-1', HiveLevel.Hosted, Samples.Component()), ProtocolDecodeError)
+        assert.equal(Intent.Create('i-1', HiveLevel.Hosted, Samples.Component()).RequiresApproval, false)
         assert.throws(() => Intent.Create('i-1', HiveLevel.Standalone, Samples.Component()), ProtocolDecodeError)
     })
 })
 
 describe('IntentAdmission', () =>
 {
-    it('applies directly only when both the hive and the intent are Delegated; the stricter level wins', () =>
+    it('awaits approval when the hive or the intent is Enrolled; Delegated and Hosted apply directly', () =>
     {
         const delegated = Intent.Create('i-1', HiveLevel.Delegated, Samples.Component())
         const enrolled = Intent.Create('i-2', HiveLevel.Enrolled, Samples.Component())
+        const hosted = Intent.Create('i-3', HiveLevel.Hosted, Samples.Component())
         assert.equal(new IntentAdmission(HiveLevel.Delegated).ModeFor(delegated), IntentApplyMode.ApplyDirectly)
         assert.equal(new IntentAdmission(HiveLevel.Delegated).ModeFor(enrolled), IntentApplyMode.AwaitApproval)
         assert.equal(new IntentAdmission(HiveLevel.Enrolled).ModeFor(delegated), IntentApplyMode.AwaitApproval)
         assert.equal(new IntentAdmission(HiveLevel.Enrolled).ModeFor(enrolled), IntentApplyMode.AwaitApproval)
+        assert.equal(new IntentAdmission(HiveLevel.Hosted).ModeFor(hosted), IntentApplyMode.ApplyDirectly)
     })
 
-    it('takes no intents at Standalone or Hosted', () =>
+    it('takes no intents at Standalone', () =>
     {
         const intent = Intent.Create('i-1', HiveLevel.Delegated, Samples.Component())
-        assert.throws(() => new IntentAdmission(HiveLevel.Hosted).ModeFor(intent), IntentNotAcceptedError)
         assert.throws(() => new IntentAdmission(HiveLevel.Standalone).ModeFor(intent), IntentNotAcceptedError)
     })
 })
