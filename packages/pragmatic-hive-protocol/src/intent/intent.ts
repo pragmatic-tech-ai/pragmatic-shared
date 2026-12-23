@@ -12,8 +12,9 @@ export interface IntentJson
 
 /**
  * One platform intent for one hive (`MessageKind.Intent`, signed by the platform, addressed to the hive; its envelope
- * carries issued-at and expiry). `Level` is the level the platform issued it under: Enrolled means it waits for the
- * customer's approval, Delegated that the agent applies it directly.
+ * carries issued-at and expiry). `Level` is the level the platform issued it under: Enrolled waits for the customer
+ * admin's approval; Delegated and Hosted apply directly (a Hosted hive is on our machines, so the control plane applies
+ * its intents automatically).
  */
 export class Intent
 {
@@ -35,7 +36,7 @@ export class Intent
         const fields = StrictFields.Exactly(value, Intent.Members, path)
         return new Intent(
             fields.String(F.IntentId, { Max: 63, Pattern: ProtocolNames.Label }),
-            fields.Enum(F.Level, HiveLevels.Pulling),
+            fields.Enum(F.Level, HiveLevels.IntentCarrying),
             fields.Read(F.Action, (raw, at) => IntentActions.Parse(raw, at)))
     }
 
@@ -60,11 +61,11 @@ export enum IntentApplyMode
     ApplyDirectly = 'apply-directly',
 }
 
-/** An intent for a hive that is not managed by intents (Standalone never enrols; Hosted is managed by push). */
+/** An intent for a hive that takes none: only Standalone, which never enrols. */
 export class IntentNotAcceptedError extends Error
 {
     private static readonly ErrorName = 'IntentNotAcceptedError'
-    private static readonly Text = 'This hive is not managed by pulled intents at its level.'
+    private static readonly Text = 'This hive takes no intents at its level.'
 
     public constructor()
     {
@@ -74,10 +75,11 @@ export class IntentNotAcceptedError extends Error
 }
 
 /**
- * The hive-side level rule. The hive's own level (the customer switches it in the engine's console at any time) and
- * the level the intent was issued under must both be Delegated for the agent to apply it directly; otherwise it waits
- * for approval. The stricter level always wins, so a platform that still thinks a hive is Delegated cannot skip an
- * approval the customer asked for.
+ * The hive-side level rule. The hive's own level (the customer switches it in the engine's console at any time) decides
+ * how a verified intent applies: Enrolled waits for an admin's approval; Delegated and Hosted apply directly. The
+ * stricter level wins — if either the hive's own level or the level the intent was issued under is Enrolled it waits —
+ * so a platform that still thinks a hive is Delegated cannot skip an approval the customer now asks for. A Hosted hive
+ * is Pragmatic's own, so the control plane applies its intents automatically, with no admin in the loop.
  */
 export class IntentAdmission
 {
@@ -87,10 +89,10 @@ export class IntentAdmission
 
     public ModeFor(intent: Intent): IntentApplyMode
     {
-        if (!HiveLevels.Pulling.includes(this.HiveLevel))
+        if (!HiveLevels.IntentCarrying.includes(this.HiveLevel))
         {
             throw new IntentNotAcceptedError()
         }
-        return this.HiveLevel === HiveLevel.Delegated && intent.Level === HiveLevel.Delegated ? IntentApplyMode.ApplyDirectly : IntentApplyMode.AwaitApproval
+        return this.HiveLevel === HiveLevel.Enrolled || intent.Level === HiveLevel.Enrolled ? IntentApplyMode.AwaitApproval : IntentApplyMode.ApplyDirectly
     }
 }
