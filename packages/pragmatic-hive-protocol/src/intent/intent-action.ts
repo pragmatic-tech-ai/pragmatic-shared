@@ -10,6 +10,7 @@ export enum IntentActionKind
     CreateEnvironment = 'create-environment',
     UpdateEnvironment = 'update-environment',
     DeleteEnvironment = 'delete-environment',
+    CreateGraph = 'create-graph',
     Rotate = 'rotate',
     Repair = 'repair',
 }
@@ -183,6 +184,35 @@ export class DeleteEnvironment implements IIntentAction
     }
 }
 
+/** "Create graph G in environment E" with a description: the console the hive forwards it to creates it in that
+ *  environment's graph store (the environment's own Owner; the control plane never is), as its tenant API's create does. */
+export class CreateGraph implements IIntentAction
+{
+    public readonly Kind = IntentActionKind.CreateGraph
+    public static readonly NameField = 'Name'
+    public static readonly DescriptionField = 'Description'
+    public static readonly NameMax = 63
+    public static readonly DescriptionMax = 256
+    public static readonly Members: readonly string[] = [IntentActionFields.Kind, IntentActionFields.Environment, CreateGraph.NameField, CreateGraph.DescriptionField]
+
+    public constructor(public readonly Environment: string, public readonly Name: string, public readonly Description: string)
+    {
+    }
+
+    public static Read(fields: StrictFields): CreateGraph
+    {
+        return new CreateGraph(
+            IntentActionFields.ReadEnvironment(fields),
+            fields.String(CreateGraph.NameField, { Max: CreateGraph.NameMax, Pattern: ProtocolNames.Label }),
+            fields.String(CreateGraph.DescriptionField, { Min: 0, Max: CreateGraph.DescriptionMax }))
+    }
+
+    public ToJson(): Record<string, unknown>
+    {
+        return { Kind: this.Kind, Environment: this.Environment, Name: this.Name, Description: this.Description }
+    }
+}
+
 /** "Rotate S"; a trust-root rotation carries the new platform key (and only it does). */
 export class Rotate implements IIntentAction
 {
@@ -242,7 +272,7 @@ export class Repair implements IIntentAction
     }
 }
 
-export type IntentAction = ComponentAtVersion | CreateEnvironment | UpdateEnvironment | DeleteEnvironment | Rotate | Repair
+export type IntentAction = ComponentAtVersion | CreateEnvironment | UpdateEnvironment | DeleteEnvironment | CreateGraph | Rotate | Repair
 
 /** The action union's strict decoder: the `Kind` member picks the closed shape. */
 export class IntentActions
@@ -262,6 +292,8 @@ export class IntentActions
                 return UpdateEnvironment.Read(StrictFields.Exactly(value, UpdateEnvironment.Members, path))
             case IntentActionKind.DeleteEnvironment:
                 return DeleteEnvironment.Read(StrictFields.Exactly(value, DeleteEnvironment.Members, path))
+            case IntentActionKind.CreateGraph:
+                return CreateGraph.Read(StrictFields.Exactly(value, CreateGraph.Members, path))
             case IntentActionKind.Rotate:
                 return Rotate.Read(StrictFields.Exactly(value, Rotate.Members, path))
             case IntentActionKind.Repair:
