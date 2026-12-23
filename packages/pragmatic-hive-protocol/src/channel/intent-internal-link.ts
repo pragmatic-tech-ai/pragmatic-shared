@@ -256,7 +256,7 @@ export class ConsoleIntentCall
 {
     private static readonly Field = { IntentId: 'IntentId', Action: 'Action' } as const
     private static readonly Members: readonly string[] = Object.values(ConsoleIntentCall.Field)
-    private static readonly EnvironmentKinds: readonly IntentActionKind[] = [IntentActionKind.CreateEnvironment, IntentActionKind.UpdateEnvironment, IntentActionKind.DeleteEnvironment]
+    private static readonly ConsoleKinds: readonly IntentActionKind[] = [IntentActionKind.CreateEnvironment, IntentActionKind.UpdateEnvironment, IntentActionKind.DeleteEnvironment, IntentActionKind.CreateGraph]
 
     private constructor(public readonly IntentId: string, public readonly Action: IntentAction)
     {
@@ -272,7 +272,7 @@ export class ConsoleIntentCall
             case IntentActionKind.Rotate:
                 return action.Subject === RotationSubject.IngressCertificate
             default:
-                return ConsoleIntentCall.EnvironmentKinds.includes(action.Kind)
+                return ConsoleIntentCall.ConsoleKinds.includes(action.Kind)
         }
     }
 

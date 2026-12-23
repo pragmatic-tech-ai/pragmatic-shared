@@ -2,7 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { HiveLevel } from '../../hive/hive-level.js'
 import {
-    ComponentAtVersion, CreateEnvironment, DeleteEnvironment, EnvironmentPurpose, Repair, RepairScope, Rotate, RotationSubject, UpdateEnvironment,
+    ComponentAtVersion, CreateEnvironment, CreateGraph, DeleteEnvironment, EnvironmentPurpose, Repair, RepairScope, Rotate, RotationSubject, UpdateEnvironment,
 } from '../../intent/intent-action.js'
 import { RealmSubject } from '../../intent/intent-decision.js'
 import { EnvironmentReadiness, EnvironmentStatus, IntentFailure, IntentProgress, IntentStatus } from '../../report/hive-report.js'
@@ -80,6 +80,7 @@ describe('ConsoleIntentLink', () =>
     {
         const forwarded = [
             new CreateEnvironment('prod', EnvironmentPurpose.Runtime, '1.2.0'), new UpdateEnvironment('prod', '1.3.0'), new DeleteEnvironment('prod'),
+            new CreateGraph('prod', 'sales', 'the sales graph'),
             new Repair(RepairScope.Environment, 'prod'), new Rotate(RotationSubject.IngressCertificate, null),
         ]
         for (const action of forwarded)

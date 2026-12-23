@@ -4,7 +4,7 @@ import { SigningKeyPair } from '../../crypto/signing-key.js'
 import { ProtocolDecodeError } from '../../wire/protocol-decode-error.js'
 import { HiveLevel } from '../../hive/hive-level.js'
 import {
-    ComponentAtVersion, ConfigurationReference, CreateEnvironment, DeleteEnvironment, EnvironmentPurpose, IntentActionKind, IntentActions, Repair, RepairScope, Rotate,
+    ComponentAtVersion, ConfigurationReference, CreateEnvironment, CreateGraph, DeleteEnvironment, EnvironmentPurpose, IntentActionKind, IntentActions, Repair, RepairScope, Rotate,
     RotationSubject, UpdateEnvironment,
 } from '../intent-action.js'
 import { Intent, IntentAdmission, IntentApplyMode, IntentNotAcceptedError } from '../intent.js'
@@ -33,6 +33,8 @@ describe('IntentActions', () =>
             new CreateEnvironment('prod', EnvironmentPurpose.Runtime, '1.2.0'),
             new UpdateEnvironment('prod', '1.3.0'),
             new DeleteEnvironment('staging'),
+            new CreateGraph('staging', 'sales', 'the sales graph'),
+            new CreateGraph('staging', 'ops', ''),
             new Rotate(RotationSubject.HiveKey, null),
             new Rotate(RotationSubject.TrustRoot, SigningKeyPair.Generate().PublicKey),
             new Repair(RepairScope.Engine, null),
