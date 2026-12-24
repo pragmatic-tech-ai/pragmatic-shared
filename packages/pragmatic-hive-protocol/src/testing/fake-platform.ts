@@ -19,6 +19,7 @@ import { HiveKeyRotation, HiveKeyRotationAck } from '../intent/hive-key-rotation
 import { Pull, PullBatch } from '../intent/pull.js'
 import { HiveReport } from '../report/hive-report.js'
 import { ServiceAccountKeys } from '../identity/service-account-keys.js'
+import { TenantIdpTargetHandover } from '../hive/idp-target.js'
 import { HiveIngressAddress } from '../hive/hive-ingress-address.js'
 import { TunnelHello } from '../tunnel/tunnel.js'
 import { RegistryGrant, RegistryGrantRequest } from '../registry/registry-grant.js'
@@ -206,6 +207,9 @@ export class FakePlatform
             case MessageKind.ClusterCredentialHandover:
                 await this.TakeCredential(envelope)
                 return null
+            case MessageKind.TenantIdpTargetHandover:
+                await this.Take(envelope, TenantIdpTargetHandover)
+                return null
             default:
                 throw new FakePlatformRefusalError(FakePlatformRefusal.UnhandledKind)
         }
@@ -219,7 +223,7 @@ export class FakePlatform
         const hive = Participant.Hive(this.NextId(FakePlatform.HivePrefix))
         this.Enrol(new FakeAgentRecord(hive, request.PublicKey, request.Tenant, request.Level))
         this.Received.push(verified)
-        const response = HiveEnrolmentResponse.Create({ HiveId: hive.Id, Tenant: request.Tenant, Level: request.Level, TrustRoot: this.TrustRoot, ChannelUrl: this.ChannelUrl, RequestNonce: envelope.Nonce })
+        const response = HiveEnrolmentResponse.Create({ HiveId: hive.Id, Tenant: request.Tenant, Level: request.Level, TrustRoot: this.TrustRoot, SealingKey: this.SealingKey.PublicKey, ChannelUrl: this.ChannelUrl, RequestNonce: envelope.Nonce })
         return this.signer.Sign(MessageKind.HiveEnrolmentResponse, envelope.Issuer, response)
     }
 
