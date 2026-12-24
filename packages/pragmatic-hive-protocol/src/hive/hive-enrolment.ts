@@ -1,3 +1,4 @@
+import { SealingPublicKey } from '../crypto/sealing-key.js'
 import { SigningPublicKey } from '../crypto/signing-key.js'
 import { ProtocolNames } from '../wire/protocol-names.js'
 import { StrictFields } from '../wire/strict-fields.js'
@@ -88,6 +89,7 @@ export interface HiveEnrolmentResponseJson
     Tenant: string
     Level: HiveLevel
     TrustRoot: string
+    SealingKey: string | null
     ChannelUrl: string
     RequestNonce: string
 }
@@ -98,19 +100,22 @@ export interface HiveEnrolmentResponseOptions
     Tenant: string
     Level: HiveLevel
     TrustRoot: SigningPublicKey
+    /** The platform's X25519 sealing key, or null when the control plane configures none (then the hive cannot seal an IdP-target handover). */
+    SealingKey?: SealingPublicKey | null
     ChannelUrl: string
     RequestNonce: string
 }
 
 /**
  * The platform's answer: the hive's id (its name on the channel from now on), the tenant and level recorded, the
- * platform's trust root (the Ed25519 public key every intent is signed with), the agent channel URL, and the nonce of
- * the request it answers. Signed by the trust root it carries (`MessageKind.HiveEnrolmentResponse`), addressed to the
- * hive by its key id.
+ * platform's trust root (the Ed25519 public key every intent is signed with), the platform's X25519 sealing key (what
+ * the hive seals a tenant IdP-target handover to, or null when the control plane configures none), the agent channel
+ * URL, and the nonce of the request it answers. Signed by the trust root it carries
+ * (`MessageKind.HiveEnrolmentResponse`), addressed to the hive by its key id.
  */
 export class HiveEnrolmentResponse
 {
-    private static readonly Field = { HiveId: 'HiveId', Tenant: 'Tenant', Level: 'Level', TrustRoot: 'TrustRoot', ChannelUrl: 'ChannelUrl', RequestNonce: 'RequestNonce' } as const
+    private static readonly Field = { HiveId: 'HiveId', Tenant: 'Tenant', Level: 'Level', TrustRoot: 'TrustRoot', SealingKey: 'SealingKey', ChannelUrl: 'ChannelUrl', RequestNonce: 'RequestNonce' } as const
     private static readonly Members: readonly string[] = Object.values(HiveEnrolmentResponse.Field)
 
     private constructor(
@@ -118,6 +123,7 @@ export class HiveEnrolmentResponse
         public readonly Tenant: string,
         public readonly Level: HiveLevel,
         public readonly TrustRoot: SigningPublicKey,
+        public readonly SealingKey: SealingPublicKey | null,
         public readonly ChannelUrl: string,
         public readonly RequestNonce: string)
     {
@@ -125,7 +131,7 @@ export class HiveEnrolmentResponse
 
     public static Create(options: HiveEnrolmentResponseOptions): HiveEnrolmentResponse
     {
-        return HiveEnrolmentResponse.Parse({ ...options, TrustRoot: options.TrustRoot.ToJson() })
+        return HiveEnrolmentResponse.Parse({ ...options, TrustRoot: options.TrustRoot.ToJson(), SealingKey: options.SealingKey?.ToJson() ?? null })
     }
 
     public static Parse(value: unknown, path: string = StrictFields.Root): HiveEnrolmentResponse
@@ -137,6 +143,7 @@ export class HiveEnrolmentResponse
             fields.String(F.Tenant, { Pattern: ProtocolNames.Tenant }),
             fields.Enum(F.Level, HiveLevels.Enrolling),
             fields.Read(F.TrustRoot, (raw, at) => SigningPublicKey.Parse(raw, at)),
+            fields.NullableRead(F.SealingKey, (raw, at) => SealingPublicKey.Parse(raw, at)),
             fields.String(F.ChannelUrl, { Max: 2048, Pattern: ProtocolNames.HttpsUrl }),
             fields.String(F.RequestNonce, { Pattern: ProtocolNames.Nonce }))
     }
@@ -153,6 +160,7 @@ export class HiveEnrolmentResponse
             Tenant: this.Tenant,
             Level: this.Level,
             TrustRoot: this.TrustRoot.ToJson(),
+            SealingKey: this.SealingKey?.ToJson() ?? null,
             ChannelUrl: this.ChannelUrl,
             RequestNonce: this.RequestNonce,
         }

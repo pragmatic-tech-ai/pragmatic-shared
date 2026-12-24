@@ -31,6 +31,8 @@ export type { ConsoleAddressJson } from './hive/console-address.js'
 export { HiveIngressAddress } from './hive/hive-ingress-address.js'
 export { HiveEnrolmentRequest, HiveEnrolmentResponse } from './hive/hive-enrolment.js'
 export type { HiveEnrolmentRequestJson, HiveEnrolmentRequestOptions, HiveEnrolmentResponseJson, HiveEnrolmentResponseOptions } from './hive/hive-enrolment.js'
+export { IdpTargetSecret, TenantIdpTargetHandover } from './hive/idp-target.js'
+export type { IdpTargetSecretJson, TenantIdpTargetHandoverJson, TenantIdpTargetHandoverOptions } from './hive/idp-target.js'
 export { ConsoleAdvert, ConsoleAdvertAccepted, ConsoleDomainVerify, ConsoleDomainVerified, DomainVerificationAnswer, DomainVerificationState } from './hive/console-advert-message.js'
 export type { ConsoleAdvertAcceptedJson, ConsoleAdvertJson, ConsoleDomainVerifiedJson, ConsoleDomainVerifyJson, DomainVerificationAnswerJson } from './hive/console-advert-message.js'
 
