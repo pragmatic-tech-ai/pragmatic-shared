@@ -118,6 +118,7 @@ export class ContainerTemplate
     private static readonly HelmArgsSnippet = 'snippets/provisioning-tools-helm-args.Dockerfile'
     private static readonly HelmFetchSnippet = 'snippets/provisioning-tools-helm-fetch.Dockerfile'
     private static readonly HelmCopySnippet = 'snippets/provisioning-tools-helm-copy.Dockerfile'
+    private static readonly HelmOnlyStageSnippet = 'snippets/helm-only-stage.Dockerfile'
     private static readonly HelmBinary = ' helm'
     private static readonly WritableDirsSnippet = 'snippets/writable-dirs.Dockerfile'
     private static readonly WorkspaceRoot = '/workspace/'
@@ -189,7 +190,7 @@ export class ContainerTemplate
             ClosureCheckStep: profile.ClosureCheck ? T.Snippet(T.ClosureCheckSnippet, {}) : '',
             Prune: T.Snippet(T.PruneSnippet, {}),
             ModuleDirs: workspaces.length === 0 ? '' : T.Snippet(T.ModuleDirsSnippet, { Dirs: workspaces.map(path => path + T.Slash + T.NodeModules).join(T.Space) }),
-            ToolsStage: profile.ProvisioningTools ? T.ToolsStage(profile) : '',
+            ToolsStage: T.ToolsStageOf(profile),
             RuntimeSetup: T.RuntimeSetup(profile),
             Copies: T.Copies(options, layout).map(path => T.Snippet(T.CopySnippet, { App: options.App, Path: path })).join(T.Newline),
             WritableDirs: T.WritableDirs(options),
@@ -358,7 +359,22 @@ export class ContainerTemplate
                 lines.push(T.Snippet(T.HelmCopySnippet, {}))
             }
         }
+        else if (profile.Helm === true)
+        {
+            lines.push(T.Snippet(T.HelmCopySnippet, {}))
+        }
         return lines.join(T.Newline)
+    }
+
+    /** The tools stage an image carries: the full provisioning set, helm only, or none. */
+    private static ToolsStageOf(profile: IContainerProfile): string
+    {
+        const T = ContainerTemplate
+        if (profile.ProvisioningTools)
+        {
+            return T.ToolsStage(profile)
+        }
+        return profile.Helm === true ? T.HelmOnlyStage() : ''
     }
 
     /** The pinned provisioning tools stage; with the profile's Helm, helm 3 is fetched, checked and kept beside the others. */
@@ -370,6 +386,16 @@ export class ContainerTemplate
             HelmArgs: helm ? T.Snippet(T.HelmArgsSnippet, {}) : '',
             HelmFetch: helm ? T.Snippet(T.HelmFetchSnippet, {}) : '',
             HelmBinary: helm ? T.HelmBinary : '',
+        })
+    }
+
+    /** A tools stage with helm 3 alone (no kubectl/kind/docker), for an app that installs charts but drives no clusters. */
+    private static HelmOnlyStage(): string
+    {
+        const T = ContainerTemplate
+        return T.Snippet(T.HelmOnlyStageSnippet, {
+            HelmArgs: T.Snippet(T.HelmArgsSnippet, {}),
+            HelmFetch: T.Snippet(T.HelmFetchSnippet, {}),
         })
     }
 
