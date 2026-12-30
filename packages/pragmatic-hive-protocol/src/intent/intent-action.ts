@@ -11,6 +11,7 @@ export enum IntentActionKind
     UpdateEnvironment = 'update-environment',
     DeleteEnvironment = 'delete-environment',
     CreateGraph = 'create-graph',
+    DeployTemplate = 'deploy-template',
     Rotate = 'rotate',
     Repair = 'repair',
 }
@@ -213,6 +214,99 @@ export class CreateGraph implements IIntentAction
     }
 }
 
+/** One component of a deployed template: its name, the composed chart reference the agent installs, and an optional
+ *  pinned image/chart digest. */
+export class DeployComponent
+{
+    private static readonly Field = { Name: 'Name', Chart: 'Chart', Digest: 'Digest' } as const
+    private static readonly Members: readonly string[] = Object.values(DeployComponent.Field)
+    public static readonly ChartMax = 255
+
+    public constructor(public readonly Name: string, public readonly Chart: string, public readonly Digest: string | null)
+    {
+    }
+
+    public static Parse(value: unknown, path: string): DeployComponent
+    {
+        const F = DeployComponent.Field
+        const fields = StrictFields.Exactly(value, DeployComponent.Members, path)
+        return new DeployComponent(
+            fields.String(F.Name, { Pattern: ProtocolNames.Component }),
+            fields.String(F.Chart, { Max: DeployComponent.ChartMax, Pattern: ProtocolNames.Subject }),
+            fields.NullableString(F.Digest, { Pattern: ProtocolNames.Digest }))
+    }
+
+    public ToJson(): { Name: string, Chart: string, Digest: string | null }
+    {
+        return { Name: this.Name, Chart: this.Chart, Digest: this.Digest }
+    }
+}
+
+/** One rendered parameter value for a template deploy: a name (the template's parameter name, which may be dotted, e.g.
+ *  `console.host`) and its stringified value (the schema's values are string / number / boolean / enum). */
+export class DeployParameter
+{
+    private static readonly Field = { Name: 'Name', Value: 'Value' } as const
+    private static readonly Members: readonly string[] = Object.values(DeployParameter.Field)
+    public static readonly NameMax = 255
+    public static readonly ValueMax = 2048
+
+    public constructor(public readonly Name: string, public readonly Value: string)
+    {
+    }
+
+    public static Parse(value: unknown, path: string): DeployParameter
+    {
+        const F = DeployParameter.Field
+        const fields = StrictFields.Exactly(value, DeployParameter.Members, path)
+        return new DeployParameter(
+            fields.String(F.Name, { Max: DeployParameter.NameMax, Pattern: ProtocolNames.Subject }),
+            fields.String(F.Value, { Min: 0, Max: DeployParameter.ValueMax }))
+    }
+
+    public ToJson(): { Name: string, Value: string }
+    {
+        return { Name: this.Name, Value: this.Value }
+    }
+}
+
+/** "Deploy template T as environment E": install the template's component chart(s) with the rendered parameter values
+ *  into the running hive's cluster. The generalised workload deploy — the engine environment stays on CreateEnvironment;
+ *  every other template arrives here. The agent installs each component; the parameters are the chart values. */
+export class DeployTemplate implements IIntentAction
+{
+    public readonly Kind = IntentActionKind.DeployTemplate
+    public static readonly TemplateField = 'Template'
+    public static readonly ComponentsField = 'Components'
+    public static readonly ParametersField = 'Parameters'
+    public static readonly TemplateMax = 63
+    public static readonly MaxComponents = 16
+    public static readonly MaxParameters = 64
+    public static readonly Members: readonly string[] = [IntentActionFields.Kind, DeployTemplate.TemplateField, IntentActionFields.Environment, DeployTemplate.ComponentsField, DeployTemplate.ParametersField]
+
+    public constructor(
+        public readonly Template: string,
+        public readonly Environment: string,
+        public readonly Components: readonly DeployComponent[],
+        public readonly Parameters: readonly DeployParameter[])
+    {
+    }
+
+    public static Read(fields: StrictFields): DeployTemplate
+    {
+        return new DeployTemplate(
+            fields.String(DeployTemplate.TemplateField, { Max: DeployTemplate.TemplateMax, Pattern: ProtocolNames.Label }),
+            IntentActionFields.ReadEnvironment(fields),
+            fields.UniqueArray(DeployTemplate.ComponentsField, DeployTemplate.MaxComponents, (raw, at) => DeployComponent.Parse(raw, at), component => component.Name),
+            fields.UniqueArray(DeployTemplate.ParametersField, DeployTemplate.MaxParameters, (raw, at) => DeployParameter.Parse(raw, at), parameter => parameter.Name))
+    }
+
+    public ToJson(): Record<string, unknown>
+    {
+        return { Kind: this.Kind, Template: this.Template, Environment: this.Environment, Components: this.Components.map(component => component.ToJson()), Parameters: this.Parameters.map(parameter => parameter.ToJson()) }
+    }
+}
+
 /** "Rotate S"; a trust-root rotation carries the new platform key (and only it does). */
 export class Rotate implements IIntentAction
 {
@@ -272,7 +366,7 @@ export class Repair implements IIntentAction
     }
 }
 
-export type IntentAction = ComponentAtVersion | CreateEnvironment | UpdateEnvironment | DeleteEnvironment | CreateGraph | Rotate | Repair
+export type IntentAction = ComponentAtVersion | CreateEnvironment | UpdateEnvironment | DeleteEnvironment | CreateGraph | DeployTemplate | Rotate | Repair
 
 /** The action union's strict decoder: the `Kind` member picks the closed shape. */
 export class IntentActions
@@ -294,6 +388,8 @@ export class IntentActions
                 return DeleteEnvironment.Read(StrictFields.Exactly(value, DeleteEnvironment.Members, path))
             case IntentActionKind.CreateGraph:
                 return CreateGraph.Read(StrictFields.Exactly(value, CreateGraph.Members, path))
+            case IntentActionKind.DeployTemplate:
+                return DeployTemplate.Read(StrictFields.Exactly(value, DeployTemplate.Members, path))
             case IntentActionKind.Rotate:
                 return Rotate.Read(StrictFields.Exactly(value, Rotate.Members, path))
             case IntentActionKind.Repair:
