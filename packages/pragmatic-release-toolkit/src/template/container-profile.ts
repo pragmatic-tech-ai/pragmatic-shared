@@ -34,7 +34,10 @@ export interface IContainerProfile
     AptPackages: readonly string[]
     /** The pinned kubectl, kind and docker CLI stage (the platform admin console until C5.3; the host agent). */
     ProvisioningTools: boolean
-    /** With ProvisioningTools: also the pinned helm 3 (the host agent installs the engine chart with it). */
+    /**
+     * The pinned helm 3. With ProvisioningTools it joins kubectl/kind/docker in that stage (the host agent); without it
+     * the image carries a helm-only tools stage (the hive agent installs a deploy-template's workloads, drives no clusters).
+     */
     Helm?: boolean
     Env: ReadonlyArray<readonly [string, string]>
     Ports: readonly number[]
@@ -172,8 +175,10 @@ export class ContainerProfiles
             ImageTest: false, StartSmoke: true, HelmChart: ContainerProfiles.NoChart, ClosureCheck: true, VersionManifest: ContainerProfiles.RootManifest,
             StartSmokeRefusal: ContainerProfiles.EnvGatewayRefusal,
         }],
+        // Helm (no kubectl/kind/docker): the agent installs a deploy-template's workloads with helm (templatized hives
+        // W3), but the kube API it reaches for everything else is its own service account's, and it drives no clusters.
         [ReleaseApp.HiveAgent, {
-            Kind: ContainerKind.Node, MultiArch: false, AptPackages: ContainerProfiles.None, ProvisioningTools: false, Env: [], Ports: [],
+            Kind: ContainerKind.Node, MultiArch: false, AptPackages: ContainerProfiles.None, ProvisioningTools: false, Helm: true, Env: [], Ports: [],
             ImageTest: false, StartSmoke: true, HelmChart: ContainerProfiles.NoChart, ClosureCheck: true, VersionManifest: ContainerProfiles.RootManifest,
         }],
         // openssl: the console image also runs the engine chart's bootstrap Job, which mints the realm sign-in service's TLS

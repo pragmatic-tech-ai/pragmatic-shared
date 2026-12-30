@@ -366,6 +366,31 @@ describe('ContainerTemplate', () =>
         assert.ok(TemplateFixture.File(files, '.github/workflows/ci.yml').includes('arm64: false'))
     })
 
+    it('the hive agent image carries helm 3 alone (no kubectl/kind/docker): it installs charts but drives no clusters', () =>
+    {
+        const files = TemplateFixture.Render(ReleaseApp.HiveAgent)
+        const dockerfile = RenderedDockerfile.Parse(TemplateFixture.File(files, 'Dockerfile'))
+        const profile = ContainerProfiles.Of(ReleaseApp.HiveAgent)
+        assert.equal(profile?.ProvisioningTools, false)
+        assert.equal(profile?.Helm, true)
+        const tools = dockerfile.Stage('provisioning-tools')
+        const text = tools.join('\n')
+        assert.ok(tools.includes('ARG HELM_VERSION=v3.22.1'))
+        assert.ok(text.includes('https://get.helm.sh/helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz'))
+        assert.ok(text.includes('echo "$H  helm.tgz" | sha256sum -c -'))
+        assert.ok(text.includes('chmod 0755 helm'))
+        for (const other of ['KUBECTL_VERSION', 'KIND_VERSION', 'DOCKER_VERSION', 'kubectl', 'kind', 'docker-cli'])
+        {
+            assert.ok(!text.includes(other), other)
+        }
+        const image = dockerfile.Stage('pragmatic-hive-agent')
+        assert.ok(image.some(line => line.startsWith('COPY --from=provisioning-tools ') && line.endsWith('/usr/local/bin/helm')), 'helm')
+        for (const other of ['kubectl', 'kind', 'docker'])
+        {
+            assert.ok(!image.some(line => line.startsWith('COPY --from=provisioning-tools ') && line.endsWith('/usr/local/bin/' + other)), other)
+        }
+    })
+
     it('the image stage reads as the closure check reads it', () =>
     {
         const targets = DockerfileTargets.Parse(TemplateFixture.File(TemplateFixture.Render(ReleaseApp.TenantAdmin), 'Dockerfile'))
