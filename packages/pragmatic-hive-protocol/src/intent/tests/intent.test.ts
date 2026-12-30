@@ -4,7 +4,7 @@ import { SigningKeyPair } from '../../crypto/signing-key.js'
 import { ProtocolDecodeError } from '../../wire/protocol-decode-error.js'
 import { HiveLevel } from '../../hive/hive-level.js'
 import {
-    ComponentAtVersion, ConfigurationReference, CreateEnvironment, CreateGraph, DeleteEnvironment, EnvironmentPurpose, IntentActionKind, IntentActions, Repair, RepairScope, Rotate,
+    ComponentAtVersion, ConfigurationReference, CreateEnvironment, CreateGraph, DeleteEnvironment, DeployComponent, DeployParameter, DeployTemplate, EnvironmentPurpose, IntentActionKind, IntentActions, Repair, RepairScope, Rotate,
     RotationSubject, UpdateEnvironment,
 } from '../intent-action.js'
 import { Intent, IntentAdmission, IntentApplyMode, IntentNotAcceptedError } from '../intent.js'
@@ -35,6 +35,8 @@ describe('IntentActions', () =>
             new DeleteEnvironment('staging'),
             new CreateGraph('staging', 'sales', 'the sales graph'),
             new CreateGraph('staging', 'ops', ''),
+            new DeployTemplate('pragmatic-env', 'staging', [new DeployComponent('engine', 'oci://ghcr.io/pragmatic-tech-ai/charts/pragmatic-engine', null)], []),
+            new DeployTemplate('acme-web', 'prod', [new DeployComponent('web', 'oci://ghcr.io/acme/charts/web', Samples.Digest), new DeployComponent('db', 'docker.io/library/postgres:16', null)], [new DeployParameter('console.host', 'acme.example.com'), new DeployParameter('replicas', '3')]),
             new Rotate(RotationSubject.HiveKey, null),
             new Rotate(RotationSubject.TrustRoot, SigningKeyPair.Generate().PublicKey),
             new Repair(RepairScope.Engine, null),
@@ -65,6 +67,19 @@ describe('IntentActions', () =>
         assert.throws(() => IntentActions.Parse({ Kind: 'rotate', Subject: 'hive-key', NewTrustRoot: key }, 'action'), ProtocolDecodeError)
         assert.throws(() => IntentActions.Parse({ Kind: 'repair', Scope: 'engine', Name: 'x' }, 'action'), ProtocolDecodeError)
         assert.throws(() => IntentActions.Parse({ Kind: 'repair', Scope: 'component', Name: null }, 'action'), ProtocolDecodeError)
+    })
+
+    it('refuses a deploy-template with a duplicate component, a bad template id or a missing member', () =>
+    {
+        const base = new DeployTemplate('acme-web', 'prod', [new DeployComponent('web', 'oci://ghcr.io/acme/charts/web', null)], [new DeployParameter('console.host', 'acme.example.com')]).ToJson()
+        // A well-formed deploy parses; its closed shape round-trips.
+        assert.deepEqual(IntentActions.Parse(JSON.parse(JSON.stringify(base)), 'action').ToJson(), JSON.parse(JSON.stringify(base)))
+        // Two components with the same name are refused (the components are a unique-keyed array).
+        assert.throws(() => IntentActions.Parse({ ...base, Components: [{ Name: 'web', Chart: 'oci://a/b', Digest: null }, { Name: 'web', Chart: 'oci://a/c', Digest: null }] }, 'action'), ProtocolDecodeError)
+        // A template id that is not a label, a chart with a space, and a missing member are each refused.
+        assert.throws(() => IntentActions.Parse({ ...base, Template: 'Acme_Web' }, 'action'), ProtocolDecodeError)
+        assert.throws(() => IntentActions.Parse({ ...base, Components: [{ Name: 'web', Chart: 'oci://a b', Digest: null }] }, 'action'), ProtocolDecodeError)
+        assert.throws(() => IntentActions.Parse({ Kind: IntentActionKind.DeployTemplate, Template: 'acme-web', Environment: 'prod', Components: [] }, 'action'), ProtocolDecodeError)
     })
 })
 

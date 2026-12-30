@@ -37,7 +37,7 @@ export { ConsoleAdvert, ConsoleAdvertAccepted, ConsoleDomainVerify, ConsoleDomai
 export type { ConsoleAdvertAcceptedJson, ConsoleAdvertJson, ConsoleDomainVerifiedJson, ConsoleDomainVerifyJson, DomainVerificationAnswerJson } from './hive/console-advert-message.js'
 
 export {
-    ComponentAtVersion, ConfigurationReference, CreateEnvironment, CreateGraph, DeleteEnvironment, EnvironmentPurpose, IntentActionFields, IntentActionKind, IntentActions,
+    ComponentAtVersion, ConfigurationReference, CreateEnvironment, CreateGraph, DeleteEnvironment, DeployComponent, DeployParameter, DeployTemplate, EnvironmentPurpose, IntentActionFields, IntentActionKind, IntentActions,
     Repair, RepairScope, Rotate, RotationSubject, UpdateEnvironment,
 } from './intent/intent-action.js'
 export type { IIntentAction, IntentAction } from './intent/intent-action.js'

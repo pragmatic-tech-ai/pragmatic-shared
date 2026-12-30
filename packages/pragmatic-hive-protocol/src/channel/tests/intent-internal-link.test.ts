@@ -2,7 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { HiveLevel } from '../../hive/hive-level.js'
 import {
-    ComponentAtVersion, CreateEnvironment, CreateGraph, DeleteEnvironment, EnvironmentPurpose, Repair, RepairScope, Rotate, RotationSubject, UpdateEnvironment,
+    ComponentAtVersion, CreateEnvironment, CreateGraph, DeleteEnvironment, DeployComponent, DeployTemplate, EnvironmentPurpose, Repair, RepairScope, Rotate, RotationSubject, UpdateEnvironment,
 } from '../../intent/intent-action.js'
 import { RealmSubject } from '../../intent/intent-decision.js'
 import { EnvironmentReadiness, EnvironmentStatus, IntentFailure, IntentProgress, IntentStatus } from '../../report/hive-report.js'
@@ -92,6 +92,7 @@ describe('ConsoleIntentLink', () =>
         const kept = [
             new ComponentAtVersion('pragmatic-tenant-admin', '0.1.13', 'sha256:' + 'a'.repeat(64), 'sha256:' + 'b'.repeat(64), null),
             new Repair(RepairScope.Engine, null), new Repair(RepairScope.Component, 'pragmatic-tenant-admin'), new Rotate(RotationSubject.HiveKey, null),
+            new DeployTemplate('acme-web', 'prod', [new DeployComponent('web', 'oci://ghcr.io/acme/charts/web', null)], []),
         ]
         for (const action of kept)
         {
