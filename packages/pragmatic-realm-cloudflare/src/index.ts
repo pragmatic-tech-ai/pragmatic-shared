@@ -1,0 +1,12 @@
+// pragmatic-realm-cloudflare: Cloudflare-backed platform adapters (R2 object storage + DNS).
+export { R2ObjectStore } from './storage/r2-object-store.js'
+export type { IR2Bucket } from './storage/r2-bucket.js'
+export { R2StorageProviderRegistry } from './storage/r2-storage-provider-registry.js'
+export { RealR2Bucket } from './storage/real-r2-bucket.js'
+export { CloudflareDnsClient, DnsRecordType } from './dns/cloudflare-dns-client.js'
+export type { IDnsZone, IDnsRecord, IDnsRecordInput } from './dns/cloudflare-dns-client.js'
+export { RealCloudflareApi } from './dns/real-cloudflare-api.js'
+export { CloudflareApiError, CloudflareHttpMethod } from './dns/cloudflare-api.js'
+export type { ICloudflareApi, ICloudflareResult } from './dns/cloudflare-api.js'
+export { CloudflareCloudBackends } from './platform/cloudflare-cloud-backends.js'
+export type { ICloudflareCloudBackendsConfig, ICloudflareCloudBackendsFactories } from './platform/cloudflare-cloud-backends.js'
