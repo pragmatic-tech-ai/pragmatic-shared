@@ -5,7 +5,7 @@ import { ProtocolDecodeError } from '../../wire/protocol-decode-error.js'
 import { HiveLevel } from '../../hive/hive-level.js'
 import {
     ComponentAtVersion, ConfigurationReference, CreateEnvironment, CreateGraph, DeleteEnvironment, DeployComponent, DeployParameter, DeployTemplate, EnvironmentPurpose, IntentActionKind, IntentActions, Repair, RepairScope, Rotate,
-    RotationSubject, UpdateEnvironment,
+    RotationSubject, UndeployTemplate, UpdateEnvironment,
 } from '../intent-action.js'
 import { Intent, IntentAdmission, IntentApplyMode, IntentNotAcceptedError } from '../intent.js'
 import { RealmSubject } from '../intent-decision.js'
@@ -37,6 +37,7 @@ describe('IntentActions', () =>
             new CreateGraph('staging', 'ops', ''),
             new DeployTemplate('pragmatic-env', 'staging', [new DeployComponent('engine', 'oci://ghcr.io/pragmatic-tech-ai/charts/pragmatic-engine', null)], []),
             new DeployTemplate('acme-web', 'prod', [new DeployComponent('web', 'oci://ghcr.io/acme/charts/web', Samples.Digest), new DeployComponent('db', 'docker.io/library/postgres:16', null)], [new DeployParameter('console.host', 'acme.example.com'), new DeployParameter('replicas', '3')]),
+            new UndeployTemplate('prod', ['web', 'db']),
             new Rotate(RotationSubject.HiveKey, null),
             new Rotate(RotationSubject.TrustRoot, SigningKeyPair.Generate().PublicKey),
             new Repair(RepairScope.Engine, null),
@@ -80,6 +81,22 @@ describe('IntentActions', () =>
         assert.throws(() => IntentActions.Parse({ ...base, Template: 'Acme_Web' }, 'action'), ProtocolDecodeError)
         assert.throws(() => IntentActions.Parse({ ...base, Components: [{ Name: 'web', Chart: 'oci://a b', Digest: null }] }, 'action'), ProtocolDecodeError)
         assert.throws(() => IntentActions.Parse({ Kind: IntentActionKind.DeployTemplate, Template: 'acme-web', Environment: 'prod', Components: [] }, 'action'), ProtocolDecodeError)
+    })
+
+    it('refuses an undeploy-template with no components, a duplicate, a bad component name or a missing member', () =>
+    {
+        const base = new UndeployTemplate('prod', ['web', 'db']).ToJson()
+        // A well-formed undeploy parses; its closed shape round-trips.
+        assert.deepEqual(IntentActions.Parse(JSON.parse(JSON.stringify(base)), 'action').ToJson(), JSON.parse(JSON.stringify(base)))
+        // An empty component list is refused — a teardown always names what it removes.
+        assert.throws(() => IntentActions.Parse({ ...base, Components: [] }, 'action'), ProtocolDecodeError)
+        // Two components with the same name are refused (unique-keyed array).
+        assert.throws(() => IntentActions.Parse({ ...base, Components: ['web', 'web'] }, 'action'), ProtocolDecodeError)
+        // A component name that is not a component label, and a non-label environment, are each refused.
+        assert.throws(() => IntentActions.Parse({ ...base, Components: ['Web'] }, 'action'), ProtocolDecodeError)
+        assert.throws(() => IntentActions.Parse({ ...base, Environment: 'Prod' }, 'action'), ProtocolDecodeError)
+        // A missing member is refused (the shape is closed).
+        assert.throws(() => IntentActions.Parse({ Kind: IntentActionKind.UndeployTemplate, Environment: 'prod' }, 'action'), ProtocolDecodeError)
     })
 })
 
