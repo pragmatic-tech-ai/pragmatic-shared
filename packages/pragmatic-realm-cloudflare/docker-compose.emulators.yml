@@ -1,0 +1,20 @@
+# Local S3/R2 emulator (MinIO) for the gated conformance test. Cloudflare R2 speaks the S3 API, so MinIO
+# stands in for it offline. Opt-in; the default test gate does not run it. Workflow:
+#   docker compose -f docker-compose.emulators.yml up -d
+#   # create the bucket once, e.g. with the mc client or the MinIO console at http://localhost:9001
+#   export PRAGMATIC_TEST_R2_ENDPOINT=http://localhost:9000
+#   export PRAGMATIC_TEST_R2_BUCKET=pragmatic-test
+#   export PRAGMATIC_TEST_R2_ACCESS_KEY_ID=minioadmin
+#   export PRAGMATIC_TEST_R2_SECRET_ACCESS_KEY=minioadmin
+#   npm test
+# State is discarded when the container is removed.
+services:
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
