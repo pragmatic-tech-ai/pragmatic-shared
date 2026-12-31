@@ -12,6 +12,7 @@ export enum IntentActionKind
     DeleteEnvironment = 'delete-environment',
     CreateGraph = 'create-graph',
     DeployTemplate = 'deploy-template',
+    UndeployTemplate = 'undeploy-template',
     Rotate = 'rotate',
     Repair = 'repair',
 }
@@ -307,6 +308,45 @@ export class DeployTemplate implements IIntentAction
     }
 }
 
+/** "Undeploy the template instance that runs as environment E": uninstall the named component releases that the
+ *  matching DeployTemplate installed into the running hive's cluster (each `<environment>-<component>`). The inverse
+ *  of DeployTemplate — the generalised workload teardown. The engine environment stays on DeleteEnvironment
+ *  (console-carved); every other template instance is torn down here, by the agent. Components names the releases to
+ *  remove (the admin fills them from the catalogue template); an empty list is refused, so a teardown always names what
+ *  it removes. */
+export class UndeployTemplate implements IIntentAction
+{
+    public readonly Kind = IntentActionKind.UndeployTemplate
+    public static readonly ComponentsField = 'Components'
+    public static readonly MaxComponents = DeployTemplate.MaxComponents
+    public static readonly Members: readonly string[] = [IntentActionFields.Kind, IntentActionFields.Environment, UndeployTemplate.ComponentsField]
+
+    public constructor(
+        public readonly Environment: string,
+        public readonly Components: readonly string[])
+    {
+    }
+
+    public static Read(fields: StrictFields): UndeployTemplate
+    {
+        const components = fields.UniqueArray(
+            UndeployTemplate.ComponentsField,
+            UndeployTemplate.MaxComponents,
+            (entry, at) => StrictFields.StringAt(entry, at, { Pattern: ProtocolNames.Component }),
+            name => name)
+        if (components.length === 0)
+        {
+            throw fields.Refuse(UndeployTemplate.ComponentsField, DecodeReason.Inconsistent)
+        }
+        return new UndeployTemplate(IntentActionFields.ReadEnvironment(fields), components)
+    }
+
+    public ToJson(): Record<string, unknown>
+    {
+        return { Kind: this.Kind, Environment: this.Environment, Components: [...this.Components] }
+    }
+}
+
 /** "Rotate S"; a trust-root rotation carries the new platform key (and only it does). */
 export class Rotate implements IIntentAction
 {
@@ -366,7 +406,7 @@ export class Repair implements IIntentAction
     }
 }
 
-export type IntentAction = ComponentAtVersion | CreateEnvironment | UpdateEnvironment | DeleteEnvironment | CreateGraph | DeployTemplate | Rotate | Repair
+export type IntentAction = ComponentAtVersion | CreateEnvironment | UpdateEnvironment | DeleteEnvironment | CreateGraph | DeployTemplate | UndeployTemplate | Rotate | Repair
 
 /** The action union's strict decoder: the `Kind` member picks the closed shape. */
 export class IntentActions
@@ -390,6 +430,8 @@ export class IntentActions
                 return CreateGraph.Read(StrictFields.Exactly(value, CreateGraph.Members, path))
             case IntentActionKind.DeployTemplate:
                 return DeployTemplate.Read(StrictFields.Exactly(value, DeployTemplate.Members, path))
+            case IntentActionKind.UndeployTemplate:
+                return UndeployTemplate.Read(StrictFields.Exactly(value, UndeployTemplate.Members, path))
             case IntentActionKind.Rotate:
                 return Rotate.Read(StrictFields.Exactly(value, Rotate.Members, path))
             case IntentActionKind.Repair:
