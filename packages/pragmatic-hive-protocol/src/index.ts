@@ -38,7 +38,7 @@ export type { ConsoleAdvertAcceptedJson, ConsoleAdvertJson, ConsoleDomainVerifie
 
 export {
     ComponentAtVersion, ConfigurationReference, CreateEnvironment, CreateGraph, DeleteEnvironment, DeployComponent, DeployParameter, DeployTemplate, EnvironmentPurpose, IntentActionFields, IntentActionKind, IntentActions,
-    Repair, RepairScope, Rotate, RotationSubject, UpdateEnvironment,
+    Repair, RepairScope, Rotate, RotationSubject, UndeployTemplate, UpdateEnvironment,
 } from './intent/intent-action.js'
 export type { IIntentAction, IntentAction } from './intent/intent-action.js'
 export { Intent, IntentAdmission, IntentApplyMode, IntentNotAcceptedError } from './intent/intent.js'
